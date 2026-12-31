@@ -169,7 +169,22 @@ try {
     await click('cancelJobs')
     await click('queue')
     await save('orders')
+    const undo = await p.locator('#jobs [data-act=undo]').elementHandle()
+    const orders = await p.locator('#jobs [data-act=queue]').elementHandle()
+    const remaining = await ev(() => game.m.state.jobs.length)
     await click('pause')
+    await p.waitForFunction((count) => game.m.state.jobs.length < count, remaining)
+    await p.waitForFunction(
+      () => Number(document.getElementById('remainingJobs')?.textContent) === game.m.state.jobs.length,
+    )
+    assert(
+      await undo.evaluate((e) => e === document.querySelector('#jobs [data-act=undo]')),
+      'Undo was replaced during construction',
+    )
+    assert(
+      await orders.evaluate((e) => e === document.querySelector('#jobs [data-act=queue]')),
+      'Orders was replaced during construction',
+    )
     await click('undo')
     assert(
       await ev(

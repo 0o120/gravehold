@@ -1,11 +1,10 @@
 import { Match, HZ, type Command } from './sim'
-import { btn, frame, svg } from './icons'
+import { btn, frame, svg, mapLabel } from './icons'
 import { fieldRecord, type RecordSummary } from './ledger'
 import { soundButton } from './sound-panel'
 
 const recordKey = 'gravehold.chronicle.1'
 const replayKey = 'gravehold.replay.1'
-const safe = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 export const clockText = (ticks: number) => {
   const seconds = Math.floor(ticks / HZ)
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
@@ -234,7 +233,7 @@ export class Chronicle {
     <div class="medal ${s.won ? 'won' : ''}">${svg(s.won ? 'bell' : 'crypt')}</div>
     <div><h3>${s.eclipse ? 'Eclipse · ' : ''}${s.won ? 'Victory' : 'Defeat'} · Wave ${s.wave}</h3>
     <p>${clockText(s.tick)} · ${count(s.slain)} slain · ${count(s.diverted)} diverted</p>
-    <small>${safe(s.code)} · ${s.seats ? 'Conquest · ' + Number(s.claims) + '/4' : s.site ? 'Hollow' : 'Haven'}</small></div>
+    <small>${mapLabel(s.code)} ${s.seats ? 'Conquest · ' + Number(s.claims) + '/4' : s.site ? 'Hollow' : 'Haven'}</small></div>
     <div class="run-links">${s.report ? btn('record-' + i, 'Report') : ''}${btn('revisit-' + i, 'Scout', 'Scout this map again')}</div></article>`,
            )
            .join('')
@@ -254,7 +253,7 @@ export function resultCard(s: Result, watch: boolean) {
   <div class="ledger-grid">${tile('Slain', s.slain)}${tile('Diverted', s.diverted)}${tile('Built', s.built)}${tile('Rings', s.rings)}${tile('Bone earned', s.earned)}${tile('Bone spent', s.spent)}</div>
   <div class="result-actions">
    <small>${s.reforms} reform${s.reforms === 1 ? '' : 's'} · ${s.seats ? 'Conquest · ' + Number(s.claims) + '/4' : s.site ? 'Hollow' : 'Haven'}</small>
-   ${btn('copy', safe(s.code), 'Copy map code', 'code')}
+   ${btn('copy', mapLabel(s.code), 'Copy map code', 'code')}
    <div class="row review-options">${s.report ? btn('report', 'Report', 'View battle report') : ''}${watch ? btn('watch', 'Watch last stand') : ''}</div>
    ${btn('retry', 'Retry Same Map', '', 'wide primary')}
    <div class="row">${btn('newmap', 'New Map')}${btn('exit', 'Title')}${soundButton()}</div>

@@ -25,6 +25,7 @@ export interface World {
 export const GENERATOR_VERSION = 1
 export const FOOTPRINT = { crypt: 4, tower: 2, vault: 3, fence: 1 } as const
 export const BASE_BELL_RANGE = 72
+export const CITADEL_BUFFER = 14
 export const GRAND_ENEMY_SPEED = 1.25
 const cryptHalf = FOOTPRINT.crypt / 2
 // All adjacent orthogonal cells but no diagonal-only corner cells.
@@ -167,9 +168,15 @@ function replacement(
  * off its routes. Where a route intersects the footprint, first test a local
  * bypass and, if ambiguous, run the actual placement connectivity check.
  * With no selected site, evaluate empty terrain before placing the crypt. */
-export function masks(world: World, site?: number) {
-  const { n, approaches, gates, sites, reserved } = world
-  const nav = site === undefined ? undefined : new Nav(world, site)
+export function masks(world: World, site?: number, current?: Nav, captured: readonly boolean[] = []) {
+  const { n, approaches, gates, reserved } = world
+  const nav = current
+    ? new Nav(world, current.site, current.homes)
+    : site === undefined
+      ? undefined
+      : new Nav(world, site)
+  // Keep the debug calculation separate from pending simulation checks.
+  if (current && nav) nav.blocked.set(current.blocked)
   const blocked = nav?.blocked ?? world.terrain.slice()
   const reachable = new Uint8Array(n * n),
     usable = new Uint8Array(n * n)
@@ -178,11 +185,26 @@ export function masks(world: World, site?: number) {
   const root = cell(n, gates[0])
   flood(blocked, n, root, reachable, q)
   const steps = [0, 0, 1, -1, n, -n]
-  const targets = [...gates, ...approaches].map((p) => cell(n, p))
-  if (site !== undefined) {
-    const entrance = entrances(n, sites[site]).find((i) => reachable[i])
+  const f = world.frontier
+  const targets = [...gates, ...approaches, ...(f ? [...f.camps, ...f.watches, ...f.keeps] : [])].map((p) =>
+    cell(n, p),
+  )
+  for (const home of nav?.homes ?? []) {
+    const entrance = entrances(n, home).find((i) => reachable[i])
     if (entrance !== undefined) targets.push(entrance)
   }
+  // The protected radius is checked against a tower's center, not its
+  // upper left cell. Apply it to the empty map and the live debug view.
+  const fortified = f ? new Uint8Array(n * n) : undefined
+  if (f && fortified)
+    for (const [index, keep] of f.keeps.entries()) {
+      if (captured[index]) continue
+      const r = CITADEL_BUFFER
+      for (let y = Math.max(1, Math.ceil(keep.y - r)); y <= Math.min(n - 1, keep.y + r); y++) {
+        for (let x = Math.max(1, Math.ceil(keep.x - r)); x <= Math.min(n - 1, keep.x + r); x++)
+          if ((x - keep.x) ** 2 + (y - keep.y) ** 2 <= r * r) fortified[(y - 1) * n + x - 1] = 1
+      }
+    }
   // Prefer a tree along maintained roads. Their width makes the connectivity
   // proof independent of most obstacles in the gardens.
   const paths = new Uint8Array(n * n),
@@ -203,7 +225,7 @@ export function masks(world: World, site?: number) {
   for (let i = 0; i < n * n - n; i++) {
     if (i % n === n - 1 || !reachable[i] || !reachable[i + 1] || !reachable[i + n] || !reachable[i + n + 1])
       continue
-    if (reserved[i] || reserved[i + 1] || reserved[i + n] || reserved[i + n + 1]) continue
+    if (fortified?.[i] || reserved[i] || reserved[i + 1] || reserved[i + n] || reserved[i + n + 1]) continue
     if (witness[i] || witness[i + 1] || witness[i + n] || witness[i + n + 1]) {
       const x = i % n,
         y = (i / n) | 0
@@ -522,6 +544,7 @@ function design(n: number, seed: string, attempt: number, fallback = false): Wor
  * Reject diagonals if either orthogonal neighbor is solid. Road preference is
  * a route bias, not a velocity multiplier. */
 export class Nav {
+  revision = 0
   readonly world: World
   readonly site: number
   readonly blocked: Uint8Array
@@ -536,7 +559,12 @@ export class Nav {
   private doors: number[][] = []
   readonly homes: Point[]
   private steps: number[]
-  private queues: number[][] = Array.from({ length: 8 }, () => [])
+  private queues: number[][] = Array.from({ length: 16 }, () => [])
+  private partial?: Int32Array
+  private individualRoutes = new WeakMap<
+    Point,
+    { goal: number; revision: number; route: Point[]; cursor: number }
+  >()
   constructor(world: World, site: number, homes?: Point[]) {
     this.world = world
     this.site = site
@@ -605,7 +633,16 @@ export class Nav {
               terrain[i]
             ] + ' blocks the site'
           )
-        if (reserved[i]) return 'Keep gates and bell steps clear'
+        if (reserved[i]) {
+          if (this.world.frontier) {
+            if (this.world.zone?.[i] === 4) return 'Keep the bridge clear'
+            if (this.world.frontier.keeps.some((q) => Math.hypot(q.x - k - 0.5, q.y - j - 0.5) <= 12))
+              return 'Keep the stronghold entrance clear'
+            if (this.world.frontier.camps.some((q) => Math.hypot(q.x - k - 0.5, q.y - j - 0.5) <= 3))
+              return 'Keep the patrol route clear'
+          }
+          return 'Keep gates and bell steps clear'
+        }
         if (this.blocked[i]) return 'Occupied by a building'
       }
     if (!this.valid) {
@@ -652,6 +689,7 @@ export class Nav {
     return ''
   }
   set(p: Point, size: number, blocked: boolean) {
+    this.revision++
     const n = this.world.n
     stamp(this.blocked, n, p, size, blocked ? 8 : 0)
     const { x, y } = align(p, size)
@@ -667,15 +705,56 @@ export class Nav {
     this.pending = null
     this.cache.length = 0
   }
-  /** Integer cost buckets avoid heaps. Highest edge cost is seven, so cycling
-   * through eight reusable LIFO stacks is sufficient even on a Grand map. */
+  /** Shared reverse field for a destination used by a whole company. */
   field(goal: Point, radius = 0, additional: Point[] = []): Int32Array {
+    return this.solve(goal, radius, additional)
+  }
+  /** A patrol's return leg often has one unique destination per soldier.
+   * Search back from that destination just far enough to cover this soldier.
+   * Finish all equal-cost candidates so next() has exactly the same tie
+   * breaks as a full field, even after resuming halfway along a path. */
+  individualPath(from: Point, to: Point) {
+    const source = cell(this.world.n, from)
+    if (this.blocked[source] || this.blocked[cell(this.world.n, to)]) return []
+    return this.path(from, this.solve(to, 0, [], source))
+  }
+  individualStep(from: Point, to: Point) {
+    const n = this.world.n,
+      at = cell(n, from),
+      goal = cell(n, to)
+    let saved = this.individualRoutes.get(from)
+    if (saved && saved.revision === this.revision && saved.goal === goal) {
+      const next = saved.route[saved.cursor + 1]
+      if (next && cell(n, next) === at) saved.cursor++
+      if (saved.route.length === 0 || cell(n, saved.route[saved.cursor]) !== at) saved = undefined
+    } else saved = undefined
+    if (!saved) {
+      const route = this.individualPath(from, to)
+      if (!route.length) return
+      saved = { goal, revision: this.revision, route, cursor: 0 }
+      this.individualRoutes.set(from, saved)
+    }
+    return saved.route[saved.cursor + 1] ?? from
+  }
+  private solve(goal: Point, radius: number, additional: Point[], source = -1) {
     const { n, road } = this.world
     const blocked = this.blocked,
       steps = this.steps,
       queues = this.queues
-    const field = new Int32Array(n * n)
+    const single = source >= 0
+    const field = single ? (this.partial ??= new Int32Array(n * n)) : new Int32Array(n * n)
+    const sx = source % n,
+      sy = (source / n) | 0
+    // A road step costs 4 and a diagonal costs 6. This consistent lower
+    // bound changes by at most 6 per edge. The largest priority increment
+    // is therefore 7 + 6, within the 16 rotating integer buckets.
+    const estimate = (i: number) => {
+      const dx = Math.abs((i % n) - sx),
+        dy = Math.abs(((i / n) | 0) - sy)
+      return 4 * Math.max(dx, dy) + 2 * Math.min(dx, dy)
+    }
     field.fill(-1)
+    let d = single ? estimate(cell(n, goal)) : 0
     const plant = (goal: Point) => {
       const x0 = Math.max(0, Math.floor(goal.x - radius)),
         x1 = Math.min(n - 1, Math.floor(goal.x + radius))
@@ -686,22 +765,23 @@ export class Nav {
           if (blocked[y * n + x]) continue
           if (radius > 0 && (x + 0.5 - goal.x) ** 2 + (y + 0.5 - goal.y) ** 2 > radius * radius) continue
           field[y * n + x] = 0
-          queues[0].push(y * n + x)
+          queues[d & 15].push(y * n + x)
         }
     }
     plant(goal)
     for (const p of additional) plant(p)
-    let left = queues[0].length
-    let d = 0
+    let left = queues[d & 15].length
     while (left) {
-      const stack = queues[d & 7]
+      if (single && field[source] >= 0 && d > field[source]) break
+      const stack = queues[d & 15]
       if (!stack.length) {
         d++
         continue
       }
       const i = stack.pop()!
       left--
-      if (field[i] !== d) continue
+      const distance = field[i]
+      if (distance + (single ? estimate(i) : 0) !== d) continue
       const x = i % n
       for (let k = 0; k < 8; k++) {
         if (((k === 0 || k === 4 || k === 6) && x === n - 1) || ((k === 1 || k === 5 || k === 7) && x === 0))
@@ -709,14 +789,15 @@ export class Nav {
         const j = i + steps[k]
         if (j < 0 || j >= field.length || blocked[j]) continue
         if (k >= 4 && (blocked[i + steps[k & 1]] || blocked[i + steps[k < 6 ? 2 : 3]])) continue
-        const cost = d + (road[j] ? 4 : 5) + (k >= 4 ? 2 : 0)
+        const cost = distance + (road[j] ? 4 : 5) + (k >= 4 ? 2 : 0)
         if (field[j] === -1 || field[j] > cost) {
           field[j] = cost
-          queues[cost & 7].push(j)
+          queues[(cost + (single ? estimate(j) : 0)) & 15].push(j)
           left++
         }
       }
     }
+    if (single) for (const queue of queues) queue.length = 0
     return field
   }
   dist(p: Point, f: Int32Array) {

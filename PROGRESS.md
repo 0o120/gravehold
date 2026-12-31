@@ -1,4 +1,4 @@
-# Gravehold 1.4 · Conquest
+# Gravehold 1.4.1 · Conquest
 
 ## Playable build
 
@@ -15,14 +15,23 @@ Try `GC1-S-ivy` or `GC1-G-lily`. Choose Ridge, defend the Heart, then open **For
 | Command replays | Both complete browser runs matched the independently simulated final states byte for byte. Both reached victory music, with no missed simulation ticks. |
 | Conquest simulation | 24 victories in 24 runs across Standard and Grand, Normal and Eclipse, one to four keepers. Two undefended controls lost. Resuming from a forward-base checkpoint produced the same outcome. |
 | Free settlement | 400 distant locations on 100 maps, each with a nearby legal defense and a legal forward post suggestion. Both custom-start solo campaigns won. |
-| Maps | 1,000 Conquest seeds, 4,000 simultaneous-start claims across the sweep, 9,000 bridge decks and all required routes. Minimum buildable share was 63.16% on Standard and 66.26% on Grand. A separate 1,000-seed Survival sweep had no fallbacks. |
-| Controls | 88 Conquest interactions per layout in five Chrome and two Windows WebKit viewports. Each mode passed 15 layout and safe-area cases. Upgrade text contrast was at least 7.11 to 1 in the tested unavailable states. |
+| Maps | 1,000 Conquest seeds, 4,000 recommended starts, 35,000 clearings and 9,000 bridge decks. After excluding protected stronghold ground, the minimum buildable share was 62.03% on Standard and 65.61% on Grand. Neither this sweep nor a separate 1,000-seed Survival sweep required fallback layouts. |
+| Controls | 90 Conquest interactions per layout in five Chrome and two Windows WebKit viewports. The separate overview test checked 360 combinations of mode, size, screen, browser and safe area. The inspector and queue checks covered 20 viewports in each mode on both engines. Upgrade text contrast was at least 7.11 to 1 in the tested unavailable states. |
 | Compatibility | Four previous save generations replayed. Checked migration, the worker fallback, audio levels and mute, continued play after interruption, both offline saves and all 56 portable ZIP files. |
 | Art and construction | Checked moving bounds for 35 sprites, 17 new designs, 52 mastery and temper choices, 8,000 hand tests and 216 completed wall orders with 2,520 segments. |
 
 The 176 Survival trials compared fixed strategies on the same sites. The troop-heavy policy won 16 of 16 on each difficulty. A policy confined to upgraded Ballistas won 16 of 16 on Normal and zero on Eclipse. The scripted players make decisions once per game second. These figures describe those policies only.
 
-## Issues resolved during playtesting
+## 1.4.1 verification and fixes
+
+- A long patrol could rebuild a complete navigation field on every tick for each returning soldier. Individual return paths now use the original costs and tie breaks and refresh on a topology change or deviation. In the 40-soldier test the last 40 ticks of the initial 680-tick sample went from 1,008 full searches to zero. The state matched the reference. The test also compares 5,968 individual routes with complete fields.
+- Choosing a mode that conflicts with a pasted code no longer replaces an unrelated save. Revisiting a Conquest from history warns before replacing an expedition. Continue rejects missing Heart and keeper slots before autosaving. The other slot stays available.
+- Full-map taps in Walk mode zoom first. Camera Return survives Continue and rotation. A second touch on a HUD control cancels pending field taps. Long codes fit on one line and remain available in full when clipboard access is unavailable.
+- Orders and Undo now stay mounted as the queue counts down. At shallow heights they sit above the cards. They stack beside Knell on compact desktop screens. Small-screen overview hides these secondary buttons until the player zooms back in.
+- Right-clicking an enemy now attacks with Knell. Shift-click inspects. Group selection uses the displayed marker. The former compact formation is labeled Cluster, with separate five-wide Ranks. The War Table checks the active keeper's ownership before advertising a matching promotion.
+- The debug view follows the actual settlement and active stronghold buffers. The generator has a validated fallback for each size. The stricter [map checks](docs/conquest.md#map-validation) exercise 421,000 legal placements on top of the four Hearts per layout.
+
+## Earlier issues resolved during playtesting
 
 - A passing teammate could erase a valid settlement. The builder now waits until the crossing is clear. An ally cannot order a move ending on the reserved lot.
 - In a dense base, all immediate training exits could be occupied. Recruiting now searches additional reachable rings. A lost supply link pauses paid training and automatic guards until the base reconnects.

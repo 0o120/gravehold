@@ -442,6 +442,21 @@ try {
       await control('finishReview')
       await control('revisit-0')
       assert(await ev(() => game.m.exploring && game.m.world.code === 'GC1-S-ivy'))
+      await checkpoint('conquest-loss')
+      await until(() => game.over)
+      assert(await ev(() => game.m.state.status === 'lost' && !game.m.hearts().length))
+      await check('defeat')
+      await control('retry')
+      assert(
+        await ev(
+          () =>
+            game.m.exploring && game.m.world.code === 'GC1-S-ivy' && !game.m.state.war.captured.some(Boolean),
+        ),
+      )
+      await checkpoint('conquest-loss')
+      await until(() => game.over)
+      await control('newmap')
+      assert(await ev(() => game.m.exploring && game.m.world.code !== 'GC1-S-ivy' && game.m.world.n === 192))
       assert.equal(errors.length, 0, errors.slice(0, 3).join(' '))
       report.push({ tag, count })
       console.log(tag, count, 'interactions passed')

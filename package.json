@@ -1,6 +1,6 @@
 {
   "name": "gravehold",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,8 +8,11 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "tsx tests/camera.ts && tsx tests/sim.ts && tsx tests/systems.ts && tsx tests/rites.ts && tsx tests/tactics.ts",
+    "test": "tsx tests/camera.ts && tsx tests/sim.ts && tsx tests/systems.ts && tsx tests/rites.ts && tsx tests/tactics.ts && tsx tests/patrol.ts",
     "test:tactics": "tsx tests/tactics.ts",
+    "test:patrol": "tsx tests/patrol.ts",
+    "test:navigation": "node tests/navigation.mjs",
+    "test:overview": "node tests/overview.mjs && node tests/overview.mjs --webkit",
     "test:pages": "node tests/pages.mjs",
     "test:conquest": "tsx tests/conquest-campaign.ts",
     "test:conquest-ui": "npm run test:conquest && node tests/conquest.mjs && node tests/conquest.mjs --webkit",
@@ -38,6 +41,7 @@
     "test:challenge": "tsx tests/challenge.ts",
     "test:rites": "tsx tests/challenge.ts && node tests/bells.mjs && node tests/bells.mjs --webkit",
     "test:layout": "node tests/layouts.mjs",
+    "test:all-layouts": "node tests/layouts.mjs && node tests/layouts.mjs --conquest && node tests/layouts.mjs --webkit && node tests/layouts.mjs --conquest --webkit",
     "test:upgrades": "node tests/upgrade.mjs && node tests/upgrade.mjs --webkit",
     "test:campaign": "tsx tests/campaign.ts",
     "test:live": "npm run test:campaign && node tests/live.mjs",

@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const safari = process.argv.includes('--webkit')
 const testDev = process.argv.includes('--dev')
-const port = safari ? 4324 : 4323
+const port = safari ? 4356 : 4355
 const server = testDev ? null : await preview({ preview: { host: '127.0.0.1', port, strictPort: true } })
 const browser = safari
   ? await webkit.launch()

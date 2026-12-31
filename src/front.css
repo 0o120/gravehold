@@ -1,4 +1,105 @@
 /* The campaign controls share the existing enamel and parchment palette. */
+/* The compact desktop hand leaves room for a column beside Knell, but
+   not for both buttons in a row. Use fixed widths through this breakpoint. */
+@media (min-width: 930px) and (max-width: 1299px) and (min-height: 541px) {
+  #ui #jobs {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 73px;
+    left: calc(var(--left) + 114px);
+    bottom: calc(var(--bot) + 11px);
+  }
+  #ui #jobs button {
+    height: 44px;
+    padding: 2px;
+    gap: 1px;
+    font-size: 14px;
+  }
+}
+/* At shallow heights the card hand uses the whole lower edge. Keep
+   construction orders above it and clear of the forward-base buttons. */
+@media (max-height: 540px) {
+  #ui #jobs {
+    display: flex;
+    gap: 4px;
+    left: calc(var(--left) + 65px);
+    bottom: calc(var(--bot) + 70px);
+  }
+  .conquest #ui #jobs {
+    left: calc(var(--left) + 120px);
+  }
+}
+@media (max-height: 540px), (max-width: 929px) {
+  body.overview #ui #jobs {
+    visibility: hidden;
+  }
+}
+.map-id {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.run-row > div {
+  min-width: 0;
+}
+.run-row .map-id {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: bottom;
+}
+.atlas [data-act='copy'] {
+  min-width: 44px;
+}
+#menu .code {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+#desk .map-copy {
+  width: min(455px, calc(100vw - var(--left) - var(--right) - 24px));
+  height: auto;
+  max-height: calc(100dvh - var(--top) - var(--bot) - 20px);
+}
+#desk .map-copy textarea {
+  box-sizing: border-box;
+  background: #0e1328;
+  color: var(--mint);
+  border: 1px solid #a398a9;
+  border-radius: 7px;
+  font:
+    500 17px/1.2 'Alegreya Sans',
+    sans-serif;
+  resize: none;
+  padding: 10px;
+  width: 100%;
+  height: 106px;
+  min-height: 44px;
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: pan-y;
+}
+body.title #menu:not(:empty) ~ #toast {
+  top: 35%;
+  bottom: auto;
+  left: 74%;
+  max-width: min(40vw, 410px);
+}
+@media (max-width: 929px) and (min-height: 541px) {
+  body.scouting.overview #zoom {
+    top: calc(var(--top) + 67px);
+  }
+  body.title #menu:not(:empty) ~ #toast {
+    top: calc(var(--top) + 64px);
+    left: 50%;
+    max-width: 92vw;
+    font-size: 16px;
+    padding: 7px 10px;
+  }
+}
 .choose-game {
   display: grid;
   grid-template-columns: 1.13fr 1fr;
@@ -487,6 +588,12 @@ button.unfunded .cost {
 }
 .team-form {
   margin: 13px 0;
+}
+@media (max-width: 410px) {
+  .team-form button {
+    font-size: 15px;
+    padding-inline: 2px;
+  }
 }
 .orders-set button {
   display: block;

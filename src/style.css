@@ -686,6 +686,11 @@ h2 {
 #jobs button {
   font-size: 15px;
 }
+#remainingJobs {
+  width: 2ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
 #debug {
   position: absolute;
   top: 32%;

@@ -10,13 +10,27 @@ export function input(g: Game) {
   // The first incoming hit may add a Repair action to the very row the
   // player is touching. Keep that row anchored until release or cancel.
   const heldButtons = new Set<number>()
+  // One finger can land on the board and the next on a HUD control.
+  // Track both at document level so neither side treats a pinch as a tap.
+  const touches = new Set<number>()
+  let multiple = false
   const release = (e: PointerEvent) => {
+    touches.delete(e.pointerId)
     heldButtons.delete(e.pointerId)
     if (!heldButtons.size) document.getElementById('context')?.removeAttribute('data-pressed')
   }
   document.addEventListener(
     'pointerdown',
     (e) => {
+      if (!touches.size) multiple = false
+      if (e.pointerType !== 'mouse') {
+        touches.add(e.pointerId)
+        if (touches.size > 1) {
+          multiple = true
+          canceled = true
+          g.v.drag = undefined
+        }
+      }
       const button = (e.target as Element).closest('#context button')
       if (!button) return
       heldButtons.add(e.pointerId)
@@ -26,6 +40,15 @@ export function input(g: Game) {
   )
   document.addEventListener('pointerup', release, true)
   document.addEventListener('pointercancel', release, true)
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!multiple || !e.detail) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+    },
+    true,
+  )
   let origin: Point,
     startTile: Point,
     initial: Point,
@@ -62,7 +85,8 @@ export function input(g: Game) {
     }
     initial = origin = point(e)
     startTile = g.a.ground(origin)
-    drag = canceled = false
+    drag = false
+    canceled = multiple
     button = e.button
   }
   field.onpointermove = (e) => {
@@ -126,7 +150,8 @@ export function input(g: Game) {
           })
           .map((u) => u.id)
         if (ids.length) g.select(ids)
-      } else if (!drag && !canceled && button !== 1) g.tap(point(e), button === 2, e.pointerType !== 'mouse')
+      } else if (!drag && !canceled && button !== 1)
+        g.tap(point(e), button === 2, e.pointerType !== 'mouse', e.shiftKey)
       v.drag = undefined
     }
   }
@@ -138,7 +163,7 @@ export function input(g: Game) {
     }
   }
   const jump = (e: PointerEvent) => {
-    if (!enabled()) return
+    if (!enabled() || multiple) return
     const b = mini.getBoundingClientRect(),
       a = g.a
     const p = { x: ((e.clientX - b.x) / b.width) * a.n, y: ((e.clientY - b.y) / b.height) * a.n }
@@ -218,6 +243,8 @@ export function input(g: Game) {
   window.onkeyup = (e) => g.keys.delete(e.key.toLowerCase())
   window.addEventListener('blur', () => {
     heldButtons.clear()
+    touches.clear()
+    multiple = false
     document.getElementById('context')?.removeAttribute('data-pressed')
     g.keys.clear()
     pointers.clear()

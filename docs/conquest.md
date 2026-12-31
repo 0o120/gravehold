@@ -1,6 +1,6 @@
 # Conquest rules and simulation
 
-Gravehold 1.4 keeps the twelve-wave Survival rules and adds a separate map family for Conquest. The game runs locally. Solo and shared-device play use the same command runner.
+Gravehold 1.4.1 keeps the twelve-wave Survival rules and adds a separate map family for Conquest. The game runs locally. Solo and shared-device play use the same command runner.
 
 ## Map contract
 
@@ -15,6 +15,19 @@ The map code selects the generator, dimensions and seed. A match also needs its 
 The Conquest generator [places landmarks and roads](../src/frontier.ts) before applying obstructions. It checks connectivity from the central start and again with all four recommended Hearts placed. Every river crossing has a reserved deck. Cliffs and dense cypress trees interrupt movement. A ridge grants tower range and a Bone field improves economic buildings. The placement preview checks the zone under the building's center. The illustrated soil edges are approximate.
 
 Settlement remains a player decision. A claim reserves a prospective location and sends Knell to its edge. The authority checks the actual terrain, nearby hostile camps and strongholds, existing and pending Hearts, other keepers and access to the playable network. It checks again on arrival. In team play a timeout first tries the player's requested site and then tests fallback clearings. The siege begins when every seat has a Heart. Surveying grants neither income nor landmark rewards.
+
+## Map validation
+
+The 1.4.1 audit used 500 seeds per size. For each layout it placed all four recommended Hearts together. Each Heart had room for 16 towers, four Vaults and 24 fence segments inside its 28 × 28 neighborhood. Each remaining clearing then accommodated six towers and a Vault on the same grid. The test uses the live footprint and path checks. It measures physical capacity before the player earns resources, explores the land and establishes supply.
+
+| Size | Minimum / median buildable share | Clearings tested | Placements | Nearest gate travel, min / median / max |
+| --- | --- | ---: | ---: | --- |
+| Standard | 62.03% / 66.08% | 13,000 | 179,000 | 18.11 / 21.10 / 25.61 s |
+| Grand | 65.61% / 69.48% | 22,000 | 242,000 | 22.21 / 24.68 / 30.49 s |
+
+Travel estimates divide road distance by the standard Knight's speed for that size. Each recommended Heart was checked independently. Every start had at least two distinct arrival directions and all three bells offered a route adding at least 16 tiles. For each bell, the test uses a point on an attack path inside the bell's range, measures the return road and uses straight-line distance as a lower bound on the journey to the bell. The nearest gate need not be the first active gate.
+
+The original buildable-land figures overcounted the margins of hostile strongholds. The revised calculation excludes the full building buffer and includes the routes to camps, watch points and courtyards. This changes the reported percentages without relocating any landmarks in the tested maps.
 
 ## Who owns what
 
@@ -60,6 +73,8 @@ The [local pursuit search](../src/intent.ts) shares scratch storage and inspects
 | Focus | Follow the designated visible enemy, with support units accompanying | Guard when the target falls |
 
 An attacker's identity is remembered for three seconds. Invaders have a limited window to pursue distractions before pressing on to a Heart. Territorial patrols alternate between fixed posts. Garrisons stay close to their stronghold. The commander ward checks for a living allied mobile unit before accepting damage. A marching siege engine prioritizes the commander and closes the distance when the ward is still active. A held unit obeys Hold.
+
+The formation label Cluster retains the old saved value `ranks` so 1.4 command logs keep their original spacing. Selecting Ranks uses `rows` for five-wide ranks. A patrol shares a destination field on its outward leg. Returning soldiers use a target-directed search with identical cost and tie rules, and reuse their route until they deviate or a building changes it. Route caches are excluded from the checkpoint.
 
 ## Before online play
 

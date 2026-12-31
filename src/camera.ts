@@ -34,6 +34,9 @@ export class Camera {
     return this.z < this.fit * 1.08
   }
   resize(w: number, h: number, top: number, bottom: number, left = 0, right = 0) {
+    // Rotation and browser chrome changes can arrive in mid-flight. Keep
+    // the requested destination, not the halfway point of the animation.
+    if (this.goal) Object.assign(this, this.goal)
     const wasFit = this.goal ? this.goal.z === this.fit : this.overview,
       first = this.w === 1,
       oldFit = this.fit
@@ -51,6 +54,24 @@ export class Camera {
     if (this.back) this.back.z = clamp((this.back.z / oldFit) * this.fit, this.fit, this.max)
     this.goal = undefined
     this.bound()
+  }
+  checkpoint() {
+    const current = this.goal ?? this.pose()
+    const relative = (p: Pose) => ({ ...p, z: p.z / this.fit })
+    return {
+      camera: relative(current),
+      returnCamera: this.back && current.z < this.fit * 1.08 ? relative(this.back) : undefined,
+    }
+  }
+  restore(camera?: Pose, back?: Pose) {
+    const valid = (p?: Pose): p is Pose =>
+      !!p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z) && p.z > 0
+    if (!valid(camera)) return
+    this.fly(camera, camera.z * this.fit, !!camera.follow, false)
+    this.back =
+      this.overview && valid(back)
+        ? { x: back.x, y: back.y, z: clamp(back.z * this.fit, this.fit, this.max), follow: !!back.follow }
+        : undefined
   }
   screen(p: Point, height = 0) {
     return {

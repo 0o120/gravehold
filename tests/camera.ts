@@ -94,6 +94,35 @@ for (const n of [192, 256]) {
     }
   }
   assert.equal(moving.save(), plain.save())
+  // Rotate while the camera is still flying toward an expedition.
+  const mobile = new Camera(n)
+  mobile.resize(390, 844, 158, 149)
+  const outpost = { x: 78, y: 114 }
+  mobile.fly(outpost, mobile.build)
+  mobile.update(18)
+  mobile.resize(844, 390, 47, 68, 52, 52)
+  close(mobile.x, outpost.x)
+  close(mobile.y, outpost.y)
+  const expected = mobile.pose()
+  mobile.map()
+  mobile.update(26)
+  const saved = mobile.checkpoint()
+  assert(saved.returnCamera)
+  const restored = new Camera(n)
+  restored.resize(844, 390, 47, 68, 52, 52)
+  restored.restore(saved.camera, saved.returnCamera)
+  assert(restored.overview)
+  restored.map()
+  for (let i = 0; i < 70; i++) restored.update(16)
+  close(restored.x, expected.x)
+  close(restored.y, expected.y)
+  close(restored.z, expected.z)
+  assert.equal(restored.follow, expected.follow)
+  // Older envelopes can omit the return pose, or have a damaged camera
+  // preference. Never introduce non-finite coordinates into rendering.
+  const stable = restored.pose()
+  restored.restore({ ...saved.camera, z: NaN })
+  assert.deepEqual(restored.pose(), stable)
 }
 assert(steps >= 16)
 console.log(

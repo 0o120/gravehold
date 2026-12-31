@@ -146,13 +146,13 @@ function property(m: Match, u: Unit) {
     case 'organ':
       return 'Diverted ×' + (u.path === 1 ? 3 : 2)
     case 'pyre':
-      return 'Burn ' + burnPower(m.state, u) + '/s'
+      return 'Burn ' + burnPower(m.board(u.owner), u) + '/s'
     case 'roost':
       return ravenCount(u) + ' ravens'
     case 'lens':
       return 'Focus ' + (u.focusTicks ?? 0) + ' / ' + beamMax(u)
     case 'gatehouse':
-      return m.state.council?.warp ? 'Recharging' : 'Warp'
+      return m.board(u.owner).council?.warp ? 'Recharging' : 'Warp'
     case 'fence':
       return 'Barrier'
     default:

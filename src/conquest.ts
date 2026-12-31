@@ -14,7 +14,10 @@ import {
   CHART,
 } from './frontier'
 
-export type Formation = 'ranks' | 'line' | 'wedge'
+// Existing 1.4 saves use the wire value "ranks" for a compact cluster.
+// Keep those orders reproducible while making real ranks selectable.
+export const formations = { ranks: 'Cluster', rows: 'Ranks', line: 'Line', wedge: 'Wedge' } as const
+export type Formation = keyof typeof formations
 export interface Drill {
   kind: Kind
   left: number

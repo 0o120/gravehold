@@ -1,6 +1,6 @@
 # Gravehold · The Three Bells
 
-**1.4 · Conquest** is a 2.5D strategy game. Explore the cemetery, choose a home and lead a field army against four strongholds. **Survival** keeps the original twelve-wave defense. Both modes run locally in a browser.
+**1.4.1 · Conquest** is a 2.5D strategy game. Explore the cemetery, choose a home and lead a field army against four strongholds. **Survival** keeps the original twelve-wave defense. Both modes run locally in a browser.
 
 **[Play Gravehold in your browser](https://0o120.github.io/gravehold/)** · [Download the offline ZIP](https://0o120.github.io/gravehold/downloads/Gravehold-Portable.zip) · [Conquest](#conquest) · [Survival](#survival) · [Controls](#controls)
 
@@ -57,7 +57,9 @@ The Standard `GC1-S-ivy` opening reaches the northwest Sun Fortress with three p
 
 New troops and idle Knell guard their position. They intercept nearby threats, remember attackers for a short time and return after a bounded chase. Support units look for allies who need help. Invaders can break formation to engage nearby defenders and then resume marching. Patrols defend a local route. Commanders remain near their stronghold.
 
-[**Squad → Tactics**](docs/gameplay/phone-conquest-squads.png) or **G** opens selection by role, three saved squads and ranks, line or wedge formation. **Guard** defends the current spot. **Hold** fights in place. **Move** ignores distractions. **Attack move** fights along the route and guards the destination. **Rally** fights on the way and then holds. **Patrol** walks a two-way route. **Focus** targets a specific visible enemy. Direct orders override automatic pursuit.
+[**Squad → Tactics**](docs/gameplay/phone-conquest-squads.png) or **G** opens selection by role, three saved squads and four formations. **Cluster** groups troops around a point. **Ranks** places five soldiers per row, **Line** uses up to nine and **Wedge** puts a leader ahead of two wings. Obstacles can change the formation.
+
+**Guard** defends the current spot. **Hold** fights in place. **Move** ignores distractions. **Attack move** fights along the route and guards the destination. **Rally** fights on the way and then holds. **Patrol** walks a two-way route. **Focus** targets a specific visible enemy. Direct orders override automatic pursuit.
 
 ### Local teamwork
 
@@ -69,7 +71,7 @@ Sight, supply networks, bell songs and victories are shared. Each keeper control
 
 Select **Survival**. Try **Normal**, the guided opening and **GH1-S-ivy**. Choose Haven or Hollow, then claim one. [Defend your Heart for twelve waves](docs/gameplay/desktop-combat.png). The lesson holds the first wave and pauses passive income. Tap open ground to move Knell. Place a Rib Ballista beside the dashed approach. Practice ringing a bell. Keep a route open for invaders. Knell travels to queued jobs and reforms nine seconds after falling.
 
-A blank seed rolls a fresh map. Use `GH1-S-seed` for Standard (192 × 192) or `GH1-G-seed` for Grand (256 × 256). Tap the code in scouting or Pause to copy it. On plain LAN HTTP, you may need to type it manually.
+A blank seed rolls a fresh map. Use `GH1-S-seed` for Standard (192 × 192) or `GH1-G-seed` for Grand (256 × 256). Codes starting with `GH1` open Survival and `GC1` codes open Conquest. Choose the matching mode or enter just the seed. Tap the code in scouting or Pause to copy it. If the browser blocks the clipboard, the full code opens as selected text.
 
 ## Shared systems
 
@@ -127,10 +129,10 @@ Use site A and skip the lesson to start income. The first two openings below hel
 
 | Action | Desktop | Phone or tablet |
 | --- | --- | --- |
-| Select and order | Click to inspect, right-click ground or enemy to order. Drag a box for troops. | Tap unit, ground or enemy. Tap again to cycle allies. Use Squad for group orders. |
+| Select and order | Click an ally to inspect. Right-click to move or attack. Shift-click an enemy to inspect. Drag a box for troops. | Tap a unit, ground or enemy. Tap again to cycle allies or inspect a focused enemy. Use Squad for group orders. |
 | Travel | WASD or middle drag. Click or drag minimap. | Drag ground. Open the minimap with the grid button. Drag with two fingers while targeting. |
 | Zoom | Wheel over a point or +/− | Pinch or +/− |
-| Whole map and return | M or Map | Map. Tap open ground in overview to dive. |
+| Whole map and return | M or Map. Return restores the previous view even after Continue. | Map. Tap open ground or a fortress label to zoom in. |
 | Knell | Space or portrait | Portrait or off-screen portrait |
 | Construct | 1–6, click a spot, Build or Enter | Card, tap or drag a ghost, Build or Cancel |
 | Strongholds and scouting | Q | Forts icon and Scout |
@@ -156,7 +158,7 @@ Sound starts on interaction. The mixer has separate controls for the master, mus
 
 ## Reproduce the checks
 
-Run `npm.cmd run build` and `npm.cmd run fixtures` first. Generated captures, test reports and release builds stay local. See [development notes](PROGRESS.md) for the results of the 1.4 checks. Browser checks use Chrome or Playwright Chromium. Install Playwright browsers if needed with `npx.cmd playwright install chromium webkit`. Clip conversion uses FFmpeg.
+Run `npm.cmd run build` and `npm.cmd run fixtures` first. Generated captures, test reports and release builds stay local. See [development notes](PROGRESS.md) for the 1.4.1 checks. Browser tests use Chrome or Playwright Chromium and WebKit. Install Playwright browsers if needed with `npx.cmd playwright install chromium webkit`. Clip conversion uses FFmpeg.
 
 | npm script | Coverage |
 | --- | --- |
@@ -167,6 +169,9 @@ Run `npm.cmd run build` and `npm.cmd run fixtures` first. Generated captures, te
 | `conquest:captures`, `conquest:clip` | Desktop and touch screenshots and a live Foundry attack with game audio, after `test:conquest` |
 | `test:pages` | Verify both modes and relative asset paths in a local GitHub Pages build |
 | `test:tactics` | Guard return, Hold, chase limits, healing, patrols, ward entry, territory, ownership and recovery |
+| `test:patrol` | Route equivalence, blocked paths, mid-patrol restoration and 40 soldiers returning across a Grand map |
+| `test:overview` | Verify controls leave the map, gates, bells and starting sites accessible across 360 cases |
+| `test:navigation` | After `fixtures` and `test:conquest`, check map return, safe mode switching, focus, touch combinations and damaged checkpoints |
 | `test:conquest`, `test:conquest-sweep` | Four or 24 full campaigns, exact replays, recovery from a saved checkpoint and two unattended losses |
 | `test:conquest-ui`, `test:conquest-live` | Start-to-finish interactions in Chromium and WebKit, or a full Conquest run at 1× with audio in Chrome |
 | `art:conquest` | Original stronghold, landmark and troop artwork and bounds |
@@ -179,7 +184,7 @@ Run `npm.cmd run build` and `npm.cmd run fixtures` first. Generated captures, te
 | `playtest`, `field`, `webkit` | Browser checks, live bell and camera, Windows WebKit touch smoke test |
 | `captures`, `clip` | Recreate the screenshots and zoom clip from a played checkpoint |
 | `test:compat` | Version 1.0 save migration, rendering fallback, held controls and refund commands |
-| `test:layout` | 15 layout and safe-area cases. After `test:conquest`, use `npm.cmd run test:layout -- --conquest` for the multi-keeper HUD. |
+| `test:layout`, `test:all-layouts` | 20 layout and safe-area cases. After `fixtures` and `test:conquest`, run the full set across both modes in Chrome and WebKit, including active construction queues. |
 | `test:upgrades` | Chrome and WebKit controls, cost, wall, repeat, relic, save and squad checks |
 | `test:walls` | Remote construction and refunds |
 | `test:campaign`, `test:live` | Recreate a complete solo command log, then run in Chrome at 1× for about 15 minutes |

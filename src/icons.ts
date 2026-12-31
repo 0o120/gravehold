@@ -31,6 +31,12 @@ export function image(k: string, portrait = false) {
 export const btn = (id: string, content: string, hint = '', cl = '') =>
   `<button type="button" data-act="${id}" class="${cl}" title="${hint}" ${hint ? 'aria-label="' + hint + '"' : ''}>${content}</button>`
 export const seconds = (t: number) => Math.ceil(t / 20) + 's'
+/** Keep even a percent-encoded, non-Latin map name on a single line.
+ * The copy action always uses the complete canonical code. */
+export const mapLabel = (code: string) => {
+  const text = code.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  return '<span class="map-id" dir="ltr">' + text + '</span>'
+}
 export const cost = (v: number) => `<span class="cost">${v}${svg('bone')}</span>`
 export const frame = (name: string) =>
   `<div class="filigree"><i></i><span>✦</span>${name}<span>✦</span><i></i></div>`

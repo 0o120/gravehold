@@ -186,7 +186,7 @@ export function warTable(m: Match, offset: number, focus: number) {
         held = s.council!.pinned.includes(k),
         counter = intro.picks.includes(k),
         need = d.cost - s.bone
-      const duplicate = i >= 2 && s.units.some((t) => t.team === 1 && t.hp > 0 && t.kind === k && t.level < 5)
+      const duplicate = i >= 2 && s.units.some((t) => m.owns(t) && t.hp > 0 && t.kind === k && t.level < 5)
       const pin =
         i < 2
           ? '<small class="always">Always<br>ready</small>'

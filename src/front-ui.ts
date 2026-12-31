@@ -3,6 +3,7 @@ import { DEFS, HZ, type Kind, type Match, type Unit } from './sim'
 import { type Point } from './map'
 import {
   colors,
+  formations,
   guardCapacity,
   guardCycle,
   commandPost,
@@ -15,7 +16,7 @@ import {
 } from './conquest'
 import { FORTS, compassName, within, squared, POIS, LINK_RANGE, POST_RADIUS } from './frontier'
 import { isTroop, EXPANSION, TOWERS } from './units'
-import { btn, cost, image, html, seconds } from './icons'
+import { btn, cost, image, html, seconds, mapLabel } from './icons'
 import { duration } from './progression'
 
 const header = (text: string, action: string = 'pause') =>
@@ -223,7 +224,9 @@ function armyPanel(m: Match, selected: number[]) {
  <div class="row army-choice">${btn('selAll', 'All troops')}${btn('selClose', 'Near Knell')}${btn('selNone', 'Clear')}</div>
  <div class="troop-grid">${[...new Set(troops.map((t) => t.kind))].map((k) => btn('sel-' + k, image(k) + '<span>' + DEFS[k].name + ' ×' + troops.filter((t) => t.kind === k).length + '</span>', '', active.some((t) => t.kind === k) ? 'on' : '')).join('')}</div>
  ${troops.length ? '' : '<p>Raise troops first. Your hand always has a troop offer.</p>'}
- <div class="team-form">${(['ranks', 'line', 'wedge'] as Formation[]).map((k) => btn('form-' + k, k[0].toUpperCase() + k.slice(1), '', seat.formation === k ? 'on' : '')).join('')}</div>
+ <div class="team-form">${Object.entries(formations)
+   .map(([k, name]) => btn('form-' + k, name, '', seat.formation === k ? 'on' : ''))
+   .join('')}</div>
  <div class="orders-set">${[
    ['guard', 'Guard', 'Intercept nearby foes, then return.'],
    ['hold', 'Hold', 'Fight from the current position.'],
@@ -331,8 +334,7 @@ export class FieldCommands {
         g.resize()
         a.fly(m.world.frontier!.spawn, a.fit, false, false)
         el('front-banner').innerHTML =
-          '<strong>Survey</strong>' +
-          btn('copy', m.world.code.replaceAll('&', '&amp;').replaceAll('<', '&lt;'), 'Copy map code')
+          '<strong>Survey</strong>' + btn('copy', mapLabel(m.world.code), 'Copy map code')
       }
       if (this.pendingKeeper === m.owner && seat.planted) {
         this.pendingKeeper = 0
@@ -459,6 +461,8 @@ export class FieldCommands {
       v.site = closest
       v.claim = m.survey(closest >= 0 ? m.world.sites[closest] : p)
       if (a.z < a.build * 0.8) a.fly(v.claim, a.build)
+    } else if (a.overview || a.z < 8) {
+      a.fly(p, a.build)
     } else {
       if (g.send('move', { ids: [m.hero.id], ...p })) a.fly(m.hero, a.combat, true)
     }

@@ -71,7 +71,7 @@ export const HOME_RADIUS = 23
 export const POST_RADIUS = 18
 export const LINK_RANGE = 31
 export const SIEGE_RADIUS = 12
-export const CITADEL_BUFFER = 14
+export { CITADEL_BUFFER } from './map'
 export const CHART = { hill: 1, field: 2, forest: 3, bridge: 4, village: 5, ruins: 6 } as const
 export interface FrontierMap {
   spawn: Point
@@ -98,6 +98,18 @@ const spread = (a: Point, b: Point) => Math.max(Math.abs(a.x - b.x), Math.abs(a.
 export function frontierWorld(n: number, seed: string): World {
   if (n !== 192 && n !== 256) throw Error('Invalid frontier dimensions')
   const code = 'GC1-' + (n === 192 ? 'S' : 'G') + '-' + encodeURIComponent(seed)
+  return tryWorld(n, seed, code) ?? frontierFallback(n, seed)
+}
+/** A vetted layout for each size keeps the same code and reproducible
+ * command stream if generation exhausts all ten attempts. */
+export function frontierFallback(n: number, seed: string): World {
+  if (n !== 192 && n !== 256) throw Error('Invalid frontier dimensions')
+  const prefix = 'GC1-' + (n === 192 ? 'S-' : 'G-')
+  const safe = tryWorld(n, 'ivy', prefix + 'ivy')
+  if (!safe) throw Error('Could not validate the reserve frontier')
+  return { ...safe, seed, code: prefix + encodeURIComponent(seed), attempts: 10, fallback: true }
+}
+function tryWorld(n: number, seed: string, code: string): World | undefined {
   for (let attempt = 0; attempt < 10; attempt++) {
     const map = layOut(n, seed, code, attempt)
     if (!map) continue
@@ -109,7 +121,6 @@ export function frontierWorld(n: number, seed: string): World {
     map.share = masks(map).share
     if (map.share >= 0.35) return map
   }
-  throw Error('No connected conquest layout for ' + code)
 }
 function layOut(n: number, seed: string, code: string, attempt: number): World | undefined {
   const random = stream(hash(code + '-conquest-' + attempt))

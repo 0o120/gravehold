@@ -495,3 +495,42 @@ console.log('Waves after twelve passed.')
   ok(m, 'salvage', { id: auto.id })
   assert.equal(before, s.bone)
 }
+
+{
+  const m = expedition()
+  const post = place(m, 'outpost', at(m, 7, 4))
+  for (let i = 0; i < 7; i++) {
+    ok(m, 'train', { id: post.id, kind: 'guard' })
+    until(m, () => !post.drill)
+  }
+  const team = m.state.units.filter((t) => m.owns(t) && t.kind === 'guard')
+  assert.equal(team.length, 7)
+  const target = m.world.frontier!.spawn,
+    ids = team.map((t) => t.id)
+  const dx = target.x - team[0].x,
+    dy = target.y - team[0].y
+  const depth = () =>
+    team.map((t) => {
+      const q = t.formation!
+      return (
+        Math.round((((target.x - q.x) * dx + (target.y - q.y) * dy) * 100) / (Math.hypot(dx, dy) * 1.46)) + 0
+      )
+    })
+  bad(m, 'formation', { formation: 'wrong' as 'line' })
+  bad(m, 'group', { ids: 'bad' as unknown as number[], index: 0 })
+  for (const formation of ['ranks', 'line', 'wedge', 'rows'] as const) {
+    ok(m, 'formation', { formation })
+    ok(m, 'move', { ids, ...target })
+    assert(team.every((t) => t.formation))
+    const rows = depth()
+    if (formation === 'rows') assert.deepEqual(rows, [0, 0, 0, 0, 0, 100, 100])
+    if (formation === 'line') assert.deepEqual(rows, [0, 0, 0, 0, 0, 0, 0])
+    if (formation === 'wedge') assert.deepEqual(rows, [0, 82, 82, 164, 164, 246, 246])
+    if (formation === 'ranks') assert(rows.some((v) => v < 0))
+  }
+  const places = team.map((t) => t.formation!)
+  until(m, () => team.every((t) => t.order === 'guard'), 170)
+  assert(team.every((t, i) => within(t, places[i], 0.5)))
+  assert(m.save() === Match.replay(m.history()).save())
+  console.log('Seven trained soldiers verified cluster, line, wedge and five-wide ranks.')
+}

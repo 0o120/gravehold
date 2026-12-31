@@ -15,6 +15,7 @@ import {
 import {
   createWar,
   POST_SPACING,
+  SPOT,
   type Assignment,
   type War,
   type Drill,
@@ -28,6 +29,7 @@ import {
   supply,
   reconnect,
   formationSlots,
+  formations,
   siegeWave,
 } from './conquest'
 import { type Ledger, beginLedger, record } from './ledger'
@@ -726,15 +728,99 @@ export class Match {
   }
   static load(json: string) {
     const state = JSON.parse(json) as State
-    if (![1, 2, 3, 4, 5].includes(state.version) || ![192, 256].includes(state.n))
+    if (!state || ![1, 2, 3, 4, 5].includes(state.version) || ![192, 256].includes(state.n))
       throw new Error('Unsupported checkpoint')
+    // Verify the actor slots and the complete keeper roster before
+    // attaching any loaded state to the renderer or the autosave loop.
+    const { war, units, n } = state
+    const seats = war?.seats?.length ?? 1
+    if (
+      typeof state.seed !== 'string' ||
+      !Number.isSafeInteger(state.tick) ||
+      state.tick < 0 ||
+      !Number.isSafeInteger(state.nextId) ||
+      !['prep', 'wave', 'won', 'lost'].includes(state.status) ||
+      !Number.isInteger(state.site) ||
+      state.site < 0 ||
+      state.site >= (war ? 4 : 2) ||
+      !Array.isArray(state.log) ||
+      state.log.length !== state.sequence ||
+      ![units, state.bells, state.shots, state.effects, state.spawns].every(Array.isArray) ||
+      !state.stats ||
+      state.bells.length !== 3 ||
+      !Number.isInteger(state.wave) ||
+      state.wave < 0 ||
+      (!war && state.wave > WAVES.length)
+    )
+      throw Error('Incomplete checkpoint')
+    if (
+      war &&
+      (state.version < 5 ||
+        !Array.isArray(war.seats) ||
+        seats < 1 ||
+        seats > 4 ||
+        !Array.isArray(war.reserves) ||
+        war.reserves.length !== seats - 1 ||
+        !['survey', 'siege'].includes(war.phase) ||
+        war.captured?.length !== 4 ||
+        war.camps?.length !== 4 ||
+        war.seen?.length !== Math.ceil(Math.ceil(n / SPOT) ** 2 / 32) ||
+        war.bosses?.length !== (war.phase === 'survey' ? 0 : 4) ||
+        war.seats.some(
+          (t) => !Object.hasOwn(formations, t.formation) || !Array.isArray(t.groups) || t.groups.length !== 3,
+        ))
+    )
+      throw Error('Incomplete Conquest checkpoint')
+    for (const [i, wallet] of [state, ...(war?.reserves ?? [])].entries()) {
+      const h = units[2 * i],
+        c = units[2 * i + 1]
+      if (
+        h?.kind !== 'knell' ||
+        c?.kind !== 'crypt' ||
+        h.id !== 2 * i + 1 ||
+        c.id !== h.id + 1 ||
+        h.owner !== i + 1 ||
+        c.owner !== i + 1 ||
+        h.team !== 1 ||
+        c.team !== 1
+      )
+        throw Error('Missing keeper or Heart')
+      if (
+        !Number.isFinite(wallet.bone) ||
+        !Array.isArray(wallet.jobs) ||
+        !Array.isArray(wallet.bag) ||
+        !Array.isArray(wallet.choices) ||
+        wallet.choices.some((k) => !Object.hasOwn(DEFS, k)) ||
+        wallet.jobs.some((j) => !Object.hasOwn(DEFS, j.kind)) ||
+        ((wallet.council || state.version >= 3) &&
+          (!wallet.council || wallet.council.ranks?.length !== 3 || wallet.choices.length !== 4))
+      )
+        throw Error('Incomplete keeper inventory')
+    }
     const world = state.war ? frontierWorld(state.n, state.seed) : generate(state.n, state.seed)
     if (world.version !== state.gen || world.code !== state.code) throw new Error('Different map version')
+    if (war && war.secured?.length !== world.outposts.length) throw Error('Incomplete map progress')
     const m = new Match(world, state.site, false, state.version, state.war?.seats.length)
     m.state = state
     m.configurePlayers()
     m.ids.clear()
     for (const u of state.units) {
+      if (
+        !Number.isSafeInteger(u.id) ||
+        u.id < 1 ||
+        u.id >= state.nextId ||
+        m.ids.has(u.id) ||
+        !Object.hasOwn(DEFS, u.kind) ||
+        !Number.isFinite(u.hp) ||
+        !Number.isFinite(u.x + u.y) ||
+        u.x < 0 ||
+        u.x >= n ||
+        u.y < 0 ||
+        u.y >= n ||
+        ![1, 2].includes(u.team) ||
+        (u.team === 1 && (!Number.isInteger(u.owner) || u.owner < 1 || u.owner > seats))
+      )
+        throw Error('Invalid unit in checkpoint')
       m.ids.set(u.id, u)
       if (u.kind !== 'crypt' && !DEFS[u.kind].speed && u.hp > 0) m.nav.set(u, DEFS[u.kind].size, true)
     }
@@ -768,7 +854,7 @@ export class Match {
     const full = this.state.council
       ? promotionCost(u.kind, u.level)
       : Math.ceil(base * (u.level === 1 ? 0.75 : 1.45))
-    const slot = this.state.council && u.team === 1 && u.level < 5 ? this.state.choices.indexOf(u.kind) : -1
+    const slot = this.state.council && this.owns(u) && u.level < 5 ? this.state.choices.indexOf(u.kind) : -1
     const saving = slot >= 0 ? Math.floor(full * 0.35) : 0
     return {
       slot,
@@ -1577,7 +1663,8 @@ export class Match {
     if (s.version >= 5 && (action === 'formation' || action === 'group')) {
       const seat = this.company
       if (action === 'formation') {
-        if (!p.formation || !['ranks', 'line', 'wedge'].includes(p.formation)) return 'Choose formation'
+        if (typeof p.formation !== 'string' || !Object.hasOwn(formations, p.formation))
+          return 'Choose formation'
         if (!s.war) s.company = seat
         seat.formation = p.formation
         return ''
@@ -1587,7 +1674,8 @@ export class Match {
           !Number.isInteger(p.index) ||
           p.index! < 0 ||
           p.index! > 2 ||
-          !p.ids?.length ||
+          !Array.isArray(p.ids) ||
+          !p.ids.length ||
           new Set(p.ids).size !== p.ids.length ||
           p.ids.some((id) => {
             const a = this.ids.get(id)
@@ -2329,6 +2417,13 @@ export class Match {
       const step = this.skirmish.first(this.nav, u, p, Math.max(0.73, stop))
       if (!step) return false
       this.walk(u, step)
+      return true
+    }
+    const returning = u.patrol && p === u.dest && p.x === u.patrol[0].x && p.y === u.patrol[0].y
+    if (returning || p === u.formation || p === u.anchor) {
+      const next = this.nav.individualStep(u, p)
+      if (!next) return false
+      this.walk(u, next)
       return true
     }
     const field = this.field(p)

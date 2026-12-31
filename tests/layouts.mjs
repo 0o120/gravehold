@@ -1,15 +1,21 @@
-import { chromium } from 'playwright'
+import { chromium, webkit } from 'playwright'
 import { readFileSync } from 'node:fs'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 const dev = process.argv.includes('--dev')
 const conquest = process.argv.includes('--conquest')
-const output = conquest ? 'reports/conquest-layouts.json' : 'reports/layouts.json'
+const apple = process.argv.includes('--webkit')
+const output = 'reports/' + (conquest ? 'conquest-' : '') + 'layouts' + (apple ? '-webkit' : '') + '.json'
 const server = dev
   ? undefined
-  : await preview({ preview: { port: 4269, host: '127.0.0.1', strictPort: true } })
-const b = await chromium.launch({ channel: 'chrome' })
+  : await preview({
+      build: { outDir: process.env.PLAY_DIR || 'dist' },
+      preview: { port: 4269, host: '127.0.0.1', strictPort: true },
+    })
+const b = apple
+  ? await webkit.launch()
+  : await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch())
 const p = await b.newPage()
 p.on('pageerror', (e) => console.error(e.message))
 const results = []
@@ -32,6 +38,11 @@ try {
   for (const [width, height, safe] of [
     [1440, 900],
     [940, 675],
+    [1081, 700],
+    [1101, 768],
+    [1152, 720],
+    [1220, 800],
+    [1280, 720],
     [844, 390],
     [390, 844],
     [360, 800],
@@ -87,6 +98,39 @@ try {
       }
       g.paused = false
       g.a.fly(g.m.hero, g.a.combat, true, false)
+      // Exercise the entire queue counter width range while the hand and
+      // Conquest controls are on screen. No simulated time elapses here.
+      g.select([g.m.hero.id], false)
+      const originalJobs = s.jobs
+      let button
+      for (const left of [24, 10, 9, 1]) {
+        s.jobs = Array.from({ length: left }, (_, i) => ({
+          id: 100000 + i,
+          kind: 'fence',
+          x: g.m.crypt.x + 3 + i,
+          y: g.m.crypt.y + 3,
+          cost: 8,
+          progress: 0,
+        }))
+        g.hud()
+        check('queue ' + left)
+        const undo = document.querySelector('#jobs [data-act=undo]')
+        const panel = document.getElementById('jobs').getBoundingClientRect()
+        for (const other of document.querySelectorAll('#ui button')) {
+          if (other.closest('#jobs') || getComputedStyle(other).visibility !== 'visible') continue
+          const r = other.getBoundingClientRect()
+          const x = Math.min(r.right, panel.right) - Math.max(r.left, panel.left)
+          const y = Math.min(r.bottom, panel.bottom) - Math.max(r.top, panel.top)
+          if (x > 1 && y > 1)
+            bugs.add('Orders overlap ' + other.dataset.act + ' by ' + Math.round(x) + ' × ' + Math.round(y))
+        }
+        const at = undo.getBoundingClientRect()
+        if (button && (button.node !== undo || button.x !== at.x || button.y !== at.y))
+          bugs.add('Undo moved as the queue counted down')
+        button = { node: undo, x: at.x, y: at.y }
+      }
+      s.jobs = originalJobs
+      g.hud()
       if (s.war) {
         g.select([g.m.hero.id], false)
         g.hud()

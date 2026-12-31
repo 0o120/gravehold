@@ -29,7 +29,7 @@ import { SONGS, RELICS, relicCount, specialization } from './progression'
 import { Match, DEFS, type Unit, type Kind, type Payload } from './sim'
 import { Camera, clamp, SIN, type Pose } from './camera'
 import { Renderer, names, sigils, type View } from './renderer'
-import { svg, image, btn, cost, seconds, frame, html } from './icons'
+import { svg, image, btn, cost, seconds, frame, html, mapLabel } from './icons'
 import { input } from './input'
 import { interpolated } from './animation'
 const $ = (id: string) => document.getElementById(id)!
@@ -212,7 +212,7 @@ export class Game {
         const hint = save.war
           ? save.exploring
             ? 'Survey'
-            : 'Forts ' + save.forts + '/4'
+            : 'Forts ' + (Number.isInteger(save.forts) ? save.forts : 0) + '/4'
           : 'Wave ' + save.wave
         const label =
           slots.length > 1
@@ -228,7 +228,7 @@ export class Game {
       .join('')
     menu.innerHTML = `${titleSound()}<div class="front-tools">${btn('guide0', svg('book') + 'Guide', 'Field guide')}${btn('history', svg('flag') + 'Chronicle', 'Match history')}</div><div class="titleblock">${frame('The three bells')}<h1>Gravehold</h1>
   <div class="setup"><div class="row size">${btn('standard', 'Standard<small>192 × 192</small>', '', 'on')}${btn('grand', 'Grand<small>256 × 256</small>')}</div>
-  <div class="seed"><input id="seed" type="text" maxlength="120" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="Map seed or code" placeholder="Seed or map code · optional">${btn('random', '⟳', 'Roll a new seed')}</div>
+  <div class="seed"><input id="seed" type="text" maxlength="1100" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="Map seed or code" placeholder="Seed or map code">${btn('random', '⟳', 'Roll a new seed')}</div>
   <div class="setup-options"><label><input id="learn" type="checkbox" ${options.learned ? '' : 'checked'}> Guided opening</label>${btn('difficulty', '<span id="difficulty"></span>', 'Choose difficulty')}</div>
   <div class="choose-game">${btn('conquest', 'Conquest<small>Take four forts</small>', 'Start Conquest', 'primary')}${btn('new', 'Survival<small>Hold 12 waves</small>', 'New Survival game')}</div>
   ${slots.length > 1 ? '<div class="resume-games"><b>Resume</b>' + savedButtons + '</div>' : savedButtons}</div></div>`
@@ -277,10 +277,10 @@ export class Game {
     this.size = size
     this.seed = seed
     this.reset(true)
-    ui.innerHTML = `<div class="plate atlas"><strong>${this.m.world.family}</strong>${btn('copy', esc(this.m.world.code), 'Copy map code')}</div>
+    ui.innerHTML = `<div class="plate atlas"><strong>${this.m.world.family}</strong>${btn('copy', mapLabel(this.m.world.code), 'Copy map code')}</div>
   ${btn('exit', '×', 'Back to title', 'exit')}${nav()}
   <div class="scout">
-  <strong>${this.eclipse ? 'Eclipse · ' : ''}Choose a Heart Crypt</strong>
+  <strong>${this.eclipse ? 'Eclipse · ' : ''}${this.resumeSlots.includes(storage) ? 'Claim replaces your Survival save' : 'Choose a Heart Crypt'}</strong>
   <div class="row">${btn('site0', 'A · Haven<small>Recommended</small>', '', 'on')}${btn('site1', 'B · Hollow<small>Alternate site</small>')}${btn('begin', 'Claim A', '', 'primary')}</div>
   <small>◇ Outposts &nbsp; · &nbsp; ▼ First attack &nbsp; · &nbsp; Tap a site to inspect</small></div>`
     this.resize()
@@ -412,7 +412,9 @@ export class Game {
       : this.v.scouting
         ? this.short
           ? 50
-          : 70
+          : phone
+            ? 117
+            : 70
         : this.short
           ? 47
           : campaignPhone
@@ -428,9 +430,7 @@ export class Game {
   }
   save() {
     if (!this.active || this.over || this.v.scouting || this.m.state.stress || this.review) return
-    const a = this.a,
-      p = a.goal || a.pose(),
-      s = this.m.state
+    const s = this.m.state
     put(
       s.war ? conquestStorage : storage,
       JSON.stringify({
@@ -442,7 +442,7 @@ export class Game {
         forts: s.war?.captured.filter(Boolean).length,
         keeper: this.m.owner,
         state: this.m.save(),
-        camera: { ...p, z: p.z / a.fit },
+        ...this.a.checkpoint(),
         lesson: this.lesson,
         speed: this.speed,
       }),
@@ -452,20 +452,28 @@ export class Game {
   private resumeSlots: string[] = []
   resume(slot = 0) {
     try {
-      const t = JSON.parse(get(this.resumeSlots[slot] ?? storage)!)
+      const key = this.resumeSlots[slot] ?? storage
+      const t = JSON.parse(get(key)!)
       const m = Match.load(t.state)
-      if (t.keeper) m.selectSeat(t.keeper)
+      if (
+        !!m.state.war !== (key === conquestStorage) ||
+        m.state.stress ||
+        (t.keeper && !m.selectSeat(t.keeper))
+      )
+        throw Error('Invalid save slot')
       this.start(m)
       this.size = m.world.n
       this.seed = m.world.seed
-      this.lesson = t.lesson
+      this.lesson = Number.isInteger(t.lesson) ? t.lesson : 0
       this.field.showHints = t.tips ?? m.state.lesson
       this.speed = t.speed === 2 ? 2 : 1
       ui.querySelector('[data-act="speed"]')!.textContent = this.speed + '×'
-      this.a.fly(t.camera, t.camera.z * this.a.fit, t.camera.follow, false)
+      this.a.restore(t.camera, t.returnCamera)
+      this.hud()
       this.pause()
     } catch {
-      toast('Checkpoint could not be restored')
+      if (this.active) this.title()
+      toast('Could not restore that checkpoint. Your saves are unchanged.')
     }
   }
   interrupt() {
@@ -506,7 +514,7 @@ export class Game {
   }
   pausedMenu() {
     menu.innerHTML = `<div class="modal">${frame('Gravehold')}<h2>Paused</h2>
-   <p>${this.eclipse ? 'Eclipse · ' : ''}${this.m.world.family} · Wave ${Math.max(1, this.m.state.wave)}</p>${btn('copy', esc(this.m.world.code), 'Copy map code', 'code')}
+   <p>${this.eclipse ? 'Eclipse · ' : ''}${this.m.world.family} · ${this.m.exploring ? 'Survey' : 'Wave ' + Math.max(1, this.m.state.wave)}</p>${btn('copy', mapLabel(this.m.world.code), 'Copy map code', 'code')}
    ${btn('pause', 'Resume', '', 'primary wide')}
    <div class="row">${btn('low', this.v.low ? 'Low power' : 'High quality')}${btn('motion', this.a.reduced ? 'Reduced motion' : 'Full motion')}</div>
    <div class="row">${soundButton()}${btn('help', 'Field guide')}${btn('report', 'Report', 'Battle report')}</div>
@@ -681,6 +689,7 @@ export class Game {
       }
       while (this.dt >= 50) {
         const before = s.status,
+          surveying = m.exploring,
           start = performance.now()
         if (this.review) {
           try {
@@ -706,6 +715,9 @@ export class Game {
           this.end()
           return
         }
+        // Complete the survey-to-battle handoff before any new input can
+        // arrive. A later HUD refresh must not override the player's camera.
+        if (surveying && !m.exploring) this.hud()
         if (s.tick % 100 === 0 && !s.stress) this.chronicle.recorder.mark(m)
         if (s.status !== before || s.tick - this.lastSave >= 300) this.save()
       }
@@ -987,13 +999,16 @@ export class Game {
           : '',
     )
     this.reservePanel()
+    // A fence can finish another segment between pointer-down and up.
+    // Keep the order buttons and their positions while the count changes.
     html(
       'jobs',
       s.jobs.length
-        ? btn('queue', 'Orders · ' + s.jobs.length, 'Manage orders (J)') +
+        ? btn('queue', 'Orders · <span id="remainingJobs"></span>', 'Manage orders (J)') +
             btn('undo', '↶', 'Refund the last order or unbuilt line')
         : '',
     )
+    if (s.jobs.length) html('remainingJobs', String(s.jobs.length))
     const dist = (u: Unit) => Math.hypot(u.x - m.crypt.x, u.y - m.crypt.y)
     const danger = next.reduce<Unit | undefined>(
       (best, u) => (!best || dist(u) < dist(best) ? u : best),
@@ -1239,6 +1254,32 @@ export class Game {
     }
     if (id === 'history') return this.openDesk()
     if (id === 'watch' && (!this.active || this.over)) return this.watch()
+    if (!this.active && (id === 'new' || id === 'conquest' || id === 'venture')) {
+      const text = ($('seed') as HTMLInputElement).value.trim()
+      const parsed = parseCode(text)
+      let problem = ''
+      if (parsed && !!parsed.conquest !== (id !== 'new')) {
+        problem =
+          'This map code is for ' +
+          (parsed.conquest ? 'Conquest' : 'Survival') +
+          '. Choose that mode or enter just the seed.'
+      } else if (!parsed && /^G[HC]1-[SG]-/i.test(text)) {
+        problem = 'Incomplete map code. Paste the full code or enter just the seed.'
+      } else if ((parsed?.seed ?? text).length > 120) {
+        problem = 'Enter a seed of up to 120 characters.'
+      } else {
+        try {
+          encodeURIComponent(text)
+        } catch {
+          problem = 'This seed contains an incomplete character.'
+        }
+      }
+      if (problem) {
+        if (this.desk.open) this.desk.close()
+        toast(problem)
+        return
+      }
+    }
     if (!this.active && (id === 'conquest' || /^seats[1-4]$/.test(id))) {
       this.count = id === 'conquest' ? 1 : Number(id.at(-1))
       this.desk.innerHTML = conquestSetup(this.count, this.resumeSlots.includes(conquestStorage))
@@ -1269,9 +1310,19 @@ export class Game {
       const record = this.chronicle.records.recent[Number(id.slice(8))]
       const parsed = record && parseCode(record.code)
       if (parsed) {
-        this.desk.close()
         this.eclipse = !!record.eclipse
         this.learn = ($('learn') as HTMLInputElement).checked
+        if (parsed.conquest && this.resumeSlots.includes(conquestStorage)) {
+          // Looking at a Chronicle entry must not silently replace an
+          // unfinished expedition. Use the same setup as a fresh start.
+          this.count = record.seats || 1
+          ;($('seed') as HTMLInputElement).value = record.code
+          this.pick(parsed.n)
+          this.showMode()
+          this.desk.innerHTML = conquestSetup(this.count, true)
+          return
+        }
+        this.desk.close()
         if (parsed.conquest) this.conquer(parsed.n, parsed.seed, record.seats || 1)
         else this.scout(parsed.n, parsed.seed)
       }
@@ -1286,12 +1337,8 @@ export class Game {
       const text = id === 'new' ? ($('seed') as HTMLInputElement).value.trim() : ''
       this.learn = id === 'new' && ($('learn') as HTMLInputElement).checked
       const code = parseCode(text)
-      if (code?.conquest || (id === 'newmap' && this.m?.state.war)) {
-        this.conquer(
-          code?.n || this.size,
-          code?.seed || Math.random().toString(36).slice(2, 9),
-          code?.conquest ? 1 : this.count,
-        )
+      if (id === 'newmap' && this.m?.state.war) {
+        this.conquer(this.size, Math.random().toString(36).slice(2, 9), this.count)
         return
       }
       this.scout(code?.n || this.size, code?.seed || text || Math.random().toString(36).slice(2, 9))
@@ -1316,10 +1363,27 @@ export class Game {
       return
     }
     if (id === 'copy') {
-      navigator.clipboard?.writeText(m.world.code).then(
-        () => toast('Map code copied'),
-        () => toast(m.world.code),
-      ) ?? toast(m.world.code)
+      const fallback = () => {
+        if (this.m !== m || !this.active || this.desk.open) return
+        if (!this.paused && !this.over && !v.scouting) this.pause()
+        this.desk.innerHTML = `<section class="modal book map-copy" aria-label="Copy map code">
+          <div class="book-head"><h2>Map code</h2>${btn('dismissDesk', 'Close', '', 'primary')}</div>
+          <p>Copy the selected text to share this map.</p>
+          <textarea readonly aria-label="Full map code" spellcheck="false"></textarea>
+        </section>`
+        const code = this.desk.querySelector('textarea')!
+        code.value = m.world.code
+        this.desk.showModal()
+        code.focus()
+        code.select()
+      }
+      try {
+        if (navigator.clipboard?.writeText)
+          navigator.clipboard.writeText(m.world.code).then(() => toast('Map code copied'), fallback)
+        else fallback()
+      } catch {
+        fallback()
+      }
       return
     }
     if (this.paused && menu.querySelector('.war-table') && id === 'refresh') id = 'planRoll'
@@ -1540,7 +1604,8 @@ export class Game {
       id === 'promote' &&
       this.info &&
       v.selected.length === 1 &&
-      u?.team === 1 &&
+      u &&
+      m.owns(u) &&
       this.inspection === 'stats' &&
       u.level < 5
     )
@@ -1659,7 +1724,7 @@ export class Game {
     }
     this.hud()
   }
-  tap(screen: Point, right = false, touch = false) {
+  tap(screen: Point, right = false, touch = false, inspectOnly = false) {
     const { m, v, a } = this
     const p = a.ground(screen)
     if (a.overview && m.world.frontier && !v.building && !v.aim && v.bell < 0 && !this.field.noticeText) {
@@ -1709,8 +1774,8 @@ export class Game {
       return
     }
     if (a.overview || a.z < 8) {
-      const group = [...this.r.groups.values()].find((g) => distance(g) < 15)
-      if (group && !v.building) {
+      const group = this.r.groupAt(screen, touch)
+      if (group && !v.building && !v.aim) {
         this.select(group.ids)
         a.fly(group, a.build)
       } else {
@@ -1764,6 +1829,7 @@ export class Game {
     this.lastHit = performance.now()
     const unit = this.unit
     const ids = unit && m.owns(unit) && DEFS[unit.kind].speed ? v.selected : [m.hero.id]
+    if (right || inspectOnly) u = hits.find((t) => t.u.team === 2)?.u ?? u
     if (this.nextOrder === 'attack') {
       u = hits.find((t) => t.u.team === 2)?.u
       if (!u) {
@@ -1787,7 +1853,7 @@ export class Game {
       this.audio.button('squad')
       this.select([u.id])
     } else if (u && u.team === 2) {
-      if (right && v.selected.length === 1 && unit === m.hero && this.nextOrder !== 'attack') {
+      if (this.nextOrder !== 'attack' && (inspectOnly || (!right && unit?.focus === u.id))) {
         this.select([u.id])
         this.hud()
         return

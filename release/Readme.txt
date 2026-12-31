@@ -1,5 +1,5 @@
 GRAVEHOLD   /   THE THREE BELLS
-Version 1.4   ·   Conquest   ·   Solo and local teams
+Version 1.4.1   ·   Conquest   ·   Solo and local teams
 
 Extract the entire ZIP and open Gravehold.html in a WebGL browser.
 Chrome and Edge can also run the single HTML file. Keep the audio folder
@@ -22,6 +22,7 @@ Keep a soldier or Knell inside the 12-tile ward.
 Bring a Grave Engine and Soul Mender. Leave troops guarding your Heart.
 
 Use Squad and Tactics or G for formations, patrols and saved squads.
+Use Cluster, Ranks, Line or Wedge. Ranks uses rows of five on open ground.
 Guard intercepts nearby foes and returns. Hold fights from one spot.
 Move travels directly. Attack move fights on the way and guards on arrival.
 Shift + 7, 8 or 9 saves a squad. Press the number alone to select it.
@@ -51,6 +52,9 @@ Drag fences or tap endpoints. Line or C cycles straight and corner modes.
 R repeats permanent cards. J manages orders. Space finds Knell. M toggles
 the map. Pinch, scroll or use the zoom buttons. P pauses. Escape cancels.
 V toggles sound. Pause includes audio, power, motion, Guide and Report.
+Right-click an enemy to focus it. Shift-click to inspect. On touch, tap a
+focused enemy again to inspect it. Map and Return remember your view
+through a reload. Copy long map codes from Pause or the scouting screen.
 
 Sound starts on interaction. Each mode has its own save. Starting a new
 run replaces the checkpoint for that mode. Saves, volumes and the latest

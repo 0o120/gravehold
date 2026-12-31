@@ -70,7 +70,7 @@ type Item = {
   alpha: number
   flipped: boolean
 }
-type Group = { x: number; y: number; team: number; ids: number[] }
+type Group = { x: number; y: number; team: number; ids: number[]; marker?: Point }
 export class Renderer {
   get atlasMiB() {
     return atlasStats().mib
@@ -95,10 +95,24 @@ export class Renderer {
   effects = 0
   fighting = 0
   groups = new Map<number, Group>()
+  groupAt(p: Point, touch: boolean) {
+    let nearest: Group | undefined
+    let radius = touch ? 22 : 15
+    for (const g of this.groups.values()) {
+      if (!g.marker) continue
+      const distance = Math.hypot(g.marker.x - p.x, g.marker.y - p.y)
+      if (distance < radius) {
+        nearest = g
+        radius = distance
+      }
+    }
+    return nearest
+  }
   private fog = new SurveyFog()
   private hiddenBehind = new Uint8Array(256 * 256)
   private usable?: Uint8Array
-  private debugMap?: Match
+  private debugMap?: Match['nav']
+  private debugVersion = ''
   lastMini = 0
   mini!: C
   resolution = 1
@@ -656,9 +670,11 @@ export class Renderer {
         label(c, b.x, b.y, '◇', '#d6cdfb', z < 3 ? 9 : 14)
       }
     if (v.debug) {
-      if (this.debugMap !== m) {
-        this.debugMap = m
-        this.usable = masks(w, s.site).usable
+      const revision = m.nav.revision + '-' + (s.war?.captured.join('') ?? '')
+      if (this.debugMap !== m.nav || this.debugVersion !== revision) {
+        this.debugMap = m.nav
+        this.debugVersion = revision
+        this.usable = masks(w, s.site, m.nav, s.war?.captured).usable
       }
       const q = a.ground({ x: 0, y: 0 }),
         e = a.ground({ x: a.w, y: a.h })
@@ -706,6 +722,7 @@ export class Renderer {
       const b = world(g),
         hb = world(h)
       if (Math.abs(b.x - hb.x) < 24 && Math.abs(b.y - hb.y) < 22) b.x += b.x > hb.x ? 24 : -24
+      g.marker = b
       const owner = m.unitByID(g.ids[0])?.owner ?? 0
       const color = g.ids.some((id) => eligible.has(id))
         ? gold
