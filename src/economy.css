@@ -1,0 +1,446 @@
+/* A busy card still opens its order, including on the smallest hand. */
+/* While Repeat is active the compact placement sheet covers the normal
+   order tray. Use the empty space below the wave header for refunds. */
+@media (max-width: 929px) and (min-height: 541px), (max-height: 540px) {
+  body.target:not(.overview) #ui:has(#context [data-act='repeat'].on):has(#intel:empty) #jobs {
+    display: flex;
+    visibility: visible;
+    top: calc(var(--top) + 112px);
+    bottom: auto;
+    left: calc(var(--left) + 8px);
+    gap: 5px;
+  }
+}
+@media (max-height: 540px) {
+  body.target:not(.overview) #ui:has(#context [data-act='repeat'].on):has(#intel:empty) #jobs {
+    top: calc(var(--top) + 57px);
+    left: calc(var(--left) + 66px);
+  }
+  body.target #ui:has(#context [data-act='repeat'].on):has(#jobs:not(:empty)) #chants {
+    display: none;
+  }
+}
+#kit .card.reserved {
+  --trim: #ffda91;
+  border-color: #bb945c;
+  background: linear-gradient(#242637, #332632);
+}
+#kit .card.reserved img {
+  opacity: 0.64;
+}
+#kit .card.reserved small {
+  color: #ffe3ad;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+#income.at-limit {
+  color: #ffcf82;
+}
+.legacy-rules {
+  color: #ffe1a4;
+  font-weight: 700;
+  line-height: 1.12;
+}
+.war-room .camp-armor {
+  border-left: 2px solid #d4a773;
+  padding: 4px 8px;
+  background: #54405b33;
+}
+.camp-armor b {
+  display: block;
+  color: #ffe0a8;
+}
+#kit .card.reserved:after {
+  background: linear-gradient(125deg, #fbce7730, transparent);
+}
+.works-grid.posts-only {
+  grid-template-columns: 1fr;
+}
+.works-grid.posts-only .works {
+  border-color: #ab8c62;
+  background: linear-gradient(120deg, #40344d, #21263c 70%);
+}
+.posts-only .works b {
+  font-size: 20px;
+}
+.war-room .book-content .hand-note {
+  padding: 12px 2px;
+  margin: 0;
+  color: var(--mint);
+}
+.war-room .own-post button[data-act^='recruit'] {
+  color: var(--mint);
+  border-color: #6eaa9c;
+}
+.post-hand {
+  padding-bottom: 4px;
+}
+.draft-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.draft-heading h3 {
+  margin: 0;
+}
+.draft-heading > b {
+  color: #9ff4d1;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+.draft-heading .roll-here {
+  min-width: 110px;
+  border-color: #6ea499;
+  color: var(--mint);
+  flex-shrink: 0;
+  gap: 6px;
+}
+.roll-here .refresh {
+  width: 21px;
+  height: 21px;
+}
+.post-offers {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+.empty-recruits {
+  min-height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px dashed #978aae;
+  border-radius: 7px;
+  color: #d0c0ec;
+  background: #13152899;
+}
+.post-hand button.choice-recruit {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr) auto;
+  text-align: left;
+  gap: 12px;
+  padding: 9px 14px;
+  justify-items: start;
+  white-space: normal;
+  background: linear-gradient(110deg, #3d3550, #1d2038 60%);
+  border-color: #a594c1;
+}
+.post-hand .choice-recruit img {
+  width: 66px;
+  height: 68px;
+}
+.post-hand .choice-recruit b {
+  font-size: 20px;
+}
+.post-hand .choice-recruit small {
+  display: block;
+  margin: 2px 0;
+}
+.post-hand .choice-recruit small:first-child {
+  color: #c2b3e7;
+  font-weight: 700;
+}
+.post-hand .train-price {
+  display: grid;
+  justify-items: center;
+  text-shadow: none;
+  font-variant-numeric: tabular-nums;
+  gap: 5px;
+  min-width: 75px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  border: 1px solid #ffe6a6;
+  box-shadow: 0 2px 0 #6b3420;
+  background: linear-gradient(#fff1ae, #e69b48);
+  text-align: center;
+}
+.post-hand .train-price .cost,
+.post-hand .train-price strong {
+  color: #34202c;
+}
+.post-hand .unfunded .train-price {
+  color: #ffe7cd;
+  background: #312832;
+  border-color: #917081;
+  box-shadow: none;
+}
+.post-hand .unfunded .train-price :is(strong, .cost) {
+  color: #ffc9a4;
+}
+.hand-pins {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 4px 0 9px;
+}
+.hand-pins .hand-pin {
+  display: grid;
+  grid-template-columns: 43px auto;
+  gap: 3px 5px;
+  padding: 6px;
+  text-align: left;
+  line-height: 1.05;
+}
+.hand-pin img {
+  height: 44px;
+  width: 43px;
+  grid-row: span 2;
+  object-fit: contain;
+}
+.hand-pin small {
+  display: flex;
+  align-items: center;
+  color: #d5cce3;
+  justify-content: start;
+  gap: 4px;
+}
+.hand-pin .pin {
+  width: 15px;
+  height: 15px;
+}
+.hand-pin.on small {
+  color: var(--mint);
+}
+.hand-pin.reserved small {
+  color: #ffdb99;
+}
+@media (min-width: 930px) and (min-height: 541px) {
+  [data-controls='mouse'] .roll-here .key-hint {
+    display: inline-block;
+    padding: 3px 5px;
+    color: #f0dfc0;
+    border: 1px solid #918ba2;
+    background: #1b1b31;
+    border-radius: 4px;
+  }
+}
+@media (max-width: 690px) {
+  .post-hand button.choice-recruit {
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 7px 6px;
+  }
+  .post-hand .choice-recruit img {
+    width: 46px;
+    height: 52px;
+  }
+  .post-hand .choice-recruit b {
+    font-size: 17px;
+  }
+  .war-room .choice-recruit small {
+    font-size: 14px;
+  }
+  .post-hand .train-price {
+    min-width: 55px;
+    max-width: 71px;
+    padding: 6px 4px;
+    font-size: 15px;
+  }
+  .hand-pins .hand-pin {
+    grid-template-columns: 1fr;
+    gap: 3px;
+    justify-items: center;
+    padding: 4px 2px;
+    font-size: 14px;
+  }
+  .hand-pin img {
+    height: 36px;
+    width: 36px;
+    grid-row: auto;
+  }
+  .hand-pin small {
+    font-size: 13px;
+  }
+  .hand-pin .pin {
+    height: 12px;
+    width: 12px;
+  }
+  .war-room .draft-heading h3 {
+    font-size: 17px;
+  }
+  .draft-heading .roll-here {
+    min-width: 0;
+    padding: 5px 8px;
+    font-size: 15px;
+  }
+  .draft-heading .roll-here .refresh {
+    height: 18px;
+    width: 18px;
+  }
+  .war-room .stage-title {
+    padding: 7px;
+    gap: 9px;
+  }
+  .war-room .stage-title img {
+    width: 55px;
+    height: 60px;
+  }
+  .war-room .stage-title p {
+    margin-bottom: 1px;
+  }
+}
+@media (max-width: 465px) {
+  .own-post {
+    display: grid;
+    grid-template-columns: 40px 1fr;
+  }
+  .own-post .row {
+    grid-column: 1/-1;
+    width: 100%;
+    display: flex;
+  }
+  .own-post .row button {
+    flex: 1;
+  }
+}
+@media (max-width: 375px) {
+  .post-hand button.choice-recruit {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .post-hand .choice-recruit img {
+    display: none;
+  }
+  .hand-pins {
+    gap: 3px;
+  }
+  .hand-pin .pin {
+    display: none;
+  }
+  #kit .card.reserved small {
+    font-size: 12px;
+  }
+}
+@media (max-height: 540px) {
+  #kit .card.reserved small {
+    font-size: 12px;
+  }
+}
+
+.war-table .tithe {
+  background: linear-gradient(125deg, #22273c, #19192b);
+  border: 1px solid #686985;
+  border-radius: 9px;
+  margin: 0 0 9px;
+  text-align: left;
+}
+.war-table .tithe summary {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 1fr 22px;
+  gap: 18px;
+  min-height: 49px;
+  padding: 7px 12px;
+  cursor: pointer;
+  color: #e8e3ef;
+  font-size: 16px;
+  list-style: none;
+}
+.tithe summary::-webkit-details-marker {
+  display: none;
+}
+.tithe summary > div {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 5px 8px;
+}
+.tithe summary strong {
+  text-align: right;
+  color: var(--mint);
+}
+.tithe summary > div + div strong {
+  color: var(--gold);
+}
+.tithe summary i {
+  grid-column: 1/-1;
+  height: 5px;
+  background: #090e1b;
+  box-shadow: 0 1px #ffffff28;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.tithe summary i span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(#9ff7d1, #31b598);
+}
+.tithe summary div + div i span {
+  background: linear-gradient(#ffe79e, #eba245);
+}
+.tithe summary > span {
+  font-size: 21px;
+  line-height: 1;
+  text-align: center;
+  color: var(--gold);
+}
+.tithe[open] summary > span {
+  transform: rotate(180deg);
+}
+.tithe .income-sources {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 5px 12px 7px;
+  border-top: 1px solid #777f9d55;
+}
+.income-sources > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  white-space: nowrap;
+}
+.income-sources img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+.income-sources b {
+  color: var(--mint);
+}
+.war-table .tithe p {
+  color: #e2ddef;
+  line-height: 1.25;
+  margin: 0 12px 7px;
+  font-size: 15px;
+}
+.tithe p b {
+  color: var(--gold);
+}
+.war-table .plan-actions .order-link {
+  width: 100%;
+  color: var(--mint);
+  border-color: #68b8a4;
+}
+@media (max-width: 550px) {
+  .war-table .tithe summary {
+    gap: 9px;
+    grid-template-columns: 1fr 1fr 15px;
+    padding: 6px 9px;
+    font-size: 15px;
+  }
+  .tithe summary > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .tithe summary strong {
+    text-align: left;
+  }
+  .tithe .income-sources {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    padding: 5px 8px;
+  }
+  .income-sources img {
+    width: 29px;
+    height: 30px;
+  }
+  .income-sources > div {
+    font-size: 14px;
+    gap: 4px;
+  }
+}

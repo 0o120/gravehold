@@ -1,9 +1,11 @@
 GRAVEHOLD   /   THE THREE BELLS
-Version 1.4.2   ·   Conquest   ·   Solo and local teams
+Version 1.5.0   ·   Conquest   ·   Solo and local teams
 
 Extract the entire ZIP and open Gravehold.html in a WebGL browser.
 Chrome and Edge can also run the single HTML file. Keep the audio folder
 beside the game for browsers that need separate media files.
+
+New games and retries use the new economy. Older saves keep their rules.
 
 CONQUEST
 Try GC1-S-ivy on Standard or GC1-G-lily on Grand. Select Conquest and Solo.
@@ -14,11 +16,15 @@ while at least one Heart stands. Waves keep coming until you win or fall.
 Press E or tap Build. Place Lantern Posts within 31 tiles of a linked
 post or Heart. Keep posts 10 tiles apart. Scout + build sends Knell to
 an unexplored site. Follow diamonds for treasure, allies and rich soil.
-Use Bases to warp or select a post or barracks to train an army.
+Use Bases to warp or train one of your current troop cards at a post.
+Knell can keep working. New games have no Barracks or automatic guards.
+A normal post needs a second star to earn Bone. Bone fields add 2 Bone/s.
 
 Press Q or tap Forts. Assault opens Plan next post for a suggested site.
 Choose a camp to cut reinforcements or assault the stronghold directly.
-Keep a soldier or Knell inside the 12-tile ward.
+Stay inside the 12-tile ward. A patrol protects its commander against
+35% of damage on Normal or 50% on Eclipse. Clear the camp, mark the
+commander with a Pale Hexer or hit it with a Grave Engine.
 Bring a Grave Engine and Soul Mender. Leave troops guarding your Heart.
 
 Use Squad and Tactics or G for formations, patrols and saved squads.
@@ -41,6 +47,15 @@ Tap Bone or press I for the War Table. Inspect the next waves and choose
 counters. The two permanent cards are followed by four rotating choices.
 F rerolls. Pin a favorite to keep it. Your first roll each wave is free.
 An up arrow marks a card that can discount a matching promotion by 35%.
+A reserved card opens its order. Refund to keep the card. In Conquest
+a spent card refills with any type. Roll for a troop when a slot is free.
+
+Open Income at the War Table. Passive income fills a 500 Bone reserve
+including refundable orders. Combat rewards still pay above 500.
+Your limit starts at 6 Bone/s in Survival and 7 Bone/s in Conquest.
+Gain 1 more per second after waves 4 and 8 or for each captured fort.
+Your first three Ballistas cost 64 each. Each extra costs 12 more,
+up to 112. Queued and standing towers count. Selling reduces the count.
 
 Tap an ally or press U while inspecting it. Choose a mastery at three
 stars, a temper at four, then a bell bond at five. B opens Bell Rites.

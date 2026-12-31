@@ -164,7 +164,7 @@ for (const n of [192, 256]) {
         assert(w.road[j])
       }
     bridges += f.crossings.length
-    const m = new Match(w, 0, false, 5, 4)
+    const m = new Match(w, 0, false, undefined, 4)
     for (let id = 1; id <= 4; id++) {
       m.selectSeat(id)
       const q = w.sites[id - 1]

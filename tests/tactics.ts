@@ -194,7 +194,8 @@ function solo() {
   console.log('Patrol response, ward, expedition rewards, suppressing reinforcements and victory passed.')
 }
 {
-  const m = expedition(),
+  // Archives retain post recruitment, free guards and original income.
+  const m = expedition(192, 'ivy', 1, false, undefined, 5),
     s = m.state
   s.bone = 2000
   const post = place(m, 'outpost', at(m, 7, 4))
@@ -410,7 +411,8 @@ console.log('Waves after twelve passed.')
   const q = uncharted(a, 35)
   const b = place(m, 'outpost', q)
   assert(b.linked)
-  ok(m, 'train', { id: b.id, kind: 'siege' })
+  const troop = s.choices.find(isTroop)!
+  ok(m, 'train', { id: b.id, kind: troop })
   ok(m, 'salvage', { id: a.id })
   assert(!b.linked && !m.preview('ballista', b.x + 4, b.y).ok)
   bad(m, 'warp', { id: b.id })
@@ -420,7 +422,7 @@ console.log('Waves after twelve passed.')
   const back = place(m, 'outpost', p)
   assert(back.linked && b.linked)
   until(m, () => !b.drill)
-  assert(s.units.some((u) => u.kind === 'siege'))
+  assert(s.units.some((u) => u.kind === troop))
   assert.equal(m.save(), Match.replay(m.history()).save())
   console.log(
     'Uncharted construction, reservations, supply breaks, training pause, reconnection and exact sight on resume passed.',
@@ -429,6 +431,7 @@ console.log('Waves after twelve passed.')
 {
   const m = expedition(),
     s = m.state
+  for (let i = 0; i < 12 && !s.choices.includes('siege'); i++) ok(m, 'refresh')
   const u = place(m, 'siege', at(m, 5, 4))
   const boss = m.unitByID(s.war!.bosses[0])!
   const f = m.world.frontier!
@@ -454,7 +457,7 @@ console.log('Waves after twelve passed.')
     seed = s.council!.seed
   ok(m, 'pin', { kind: hand[0] })
   ok(m, 'build', { kind: s.choices[0], ...at(m, 5, 3) })
-  assert(!s.council!.pinned.length)
+  assert.deepEqual(s.council!.pinned, [hand[0]])
   m.selectSeat(2)
   ok(m, 'refresh')
   m.selectSeat(1)
@@ -481,7 +484,7 @@ console.log('Waves after twelve passed.')
   console.log('Another keeper cannot consume a pinned refund or lock a teammate out of a five-star bond.')
 }
 {
-  const m = expedition(),
+  const m = expedition(192, 'ivy', 1, false, undefined, 5),
     s = m.state
   const a = place(m, 'barracks', at(m, 6.5, 3.5))
   step(m, guardCycle(a) + 4)
@@ -497,7 +500,7 @@ console.log('Waves after twelve passed.')
 }
 
 {
-  const m = expedition()
+  const m = expedition(192, 'ivy', 1, false, undefined, 5)
   const post = place(m, 'outpost', at(m, 7, 4))
   for (let i = 0; i < 7; i++) {
     ok(m, 'train', { id: post.id, kind: 'guard' })

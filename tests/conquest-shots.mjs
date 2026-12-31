@@ -75,8 +75,8 @@ try {
             z = Math.max(a.build * 0.9, 14)
           }
           if (pose === 'forward') {
-            const hall = s.units.find((t) => t.kind === 'barracks')
-            loc = { x: hall.x, y: hall.y - 2 }
+            const post = s.units.find((t) => t.drill) ?? s.units.find((t) => t.kind === 'outpost' && t.linked)
+            loc = { x: post.x, y: post.y - 2 }
             z = a.combat
           }
           a.fly(loc, z, false, false)
@@ -102,7 +102,7 @@ try {
     await shot('objectives')
     await act('posts')
     await shot('bases')
-    const id = await p.evaluate(() => game.m.state.units.find((t) => t.kind === 'barracks').id)
+    const id = await p.evaluate(() => game.m.state.units.find((t) => t.kind === 'outpost' && t.linked).id)
     await act('recruit' + id)
     await shot('recruits')
     await freeze('conquest-demo', 196, 'fort')

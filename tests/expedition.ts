@@ -1,14 +1,22 @@
 import { frontierWorld, FORTS, within, squared, toward } from '../src/frontier'
-import { supply, POST_SPACING } from '../src/conquest'
+import { supply, POST_SPACING, planPost } from '../src/conquest'
 import { type Point } from '../src/map'
 import { Match, DEFS, HZ, type Payload, type Kind, type Unit } from '../src/sim'
 import { isTroop, TOWERS } from '../src/units'
+import { CURRENT_RULES, usesCardEconomy, buildPrice } from '../src/economy'
 import { relicCount } from '../src/progression'
 import { writeFileSync, mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
-export function expedition(n = 192, seed = 'ivy', seats = 1, eclipse = false, starts?: Point[]) {
-  const m = new Match(frontierWorld(n, seed), 0, false, 5, seats)
+export function expedition(
+  n = 192,
+  seed = 'ivy',
+  seats = 1,
+  eclipse = false,
+  starts?: Point[],
+  rules = CURRENT_RULES,
+) {
+  const m = new Match(frontierWorld(n, seed), 0, false, rules, seats)
   if (eclipse) assert.equal(m.command('eclipse'), '')
   for (let owner = 1; owner <= seats; owner++) {
     m.selectSeat(owner)
@@ -20,8 +28,11 @@ export function expedition(n = 192, seed = 'ivy', seats = 1, eclipse = false, st
   assert(!m.exploring)
   return m
 }
-export function ai(m: Match, owner = 1, verbose = false) {
+export type RecruitPlan = 'station' | 'noRoll' | 'regroup'
+export function ai(m: Match, owner = 1, verbose = false, plan: RecruitPlan = 'station') {
   let target = -1,
+    camp = 0,
+    waiting = 0,
     task = 'home',
     spot: Point | undefined,
     attackAt = 0,
@@ -55,7 +66,7 @@ export function ai(m: Match, owner = 1, verbose = false) {
     }
     if (s.status === 'lost' || s.status === 'won' || m.exploring) return
     const tryPlace = (k: Kind, p: Point, min = 0, max = 3) => {
-      if (s.jobs.length || s.bone < DEFS[k].cost || s.reform) return false
+      if (s.jobs.length || s.bone < buildPrice(s, k) || s.reform) return false
       for (let i = min; i <= max; i++)
         for (let j = 0; j < Math.max(1, i * 7); j++) {
           const theta = (2 * Math.PI * j) / (i * 7 || 1)
@@ -122,7 +133,7 @@ export function ai(m: Match, owner = 1, verbose = false) {
     if (towers.length < needed) {
       const pick =
         s.choices.find((k) => TOWERS.includes(k) && !towers.some((u) => u.kind === k)) ?? 'ballista'
-      if (s.bone >= DEFS[pick].cost) {
+      if (s.bone >= buildPrice(s, pick)) {
         if (!home(h) && !s.council!.warp) {
           doIt('warp', { id: c.id })
           return
@@ -149,6 +160,10 @@ export function ai(m: Match, owner = 1, verbose = false) {
     if (target < 0) return
     if (!post || !within(post, goal, 32)) {
       task = 'expand'
+      if (usesCardEconomy(s) && s.bone >= DEFS.outpost.cost) {
+        const next = planPost(m, target)
+        if (next?.ok && doIt('build', { kind: 'outpost', x: next.x, y: next.y })) return
+      }
       const from = [...m.hearts(), ...s.units.filter((t) => t.kind === 'outpost' && t.linked)].sort(
         (a, b) => near(a, goal) - near(b, goal),
       )[0]
@@ -187,15 +202,25 @@ export function ai(m: Match, owner = 1, verbose = false) {
       if (++tries > 10) spot = undefined
       return
     }
-    const barracks = allies.find((u) => u.kind === 'barracks' && u.linked && within(u, post, 13))
-    if (!barracks) {
+    const draft = usesCardEconomy(s)
+    if (!draft && !allies.some((u) => u.kind === 'barracks' && u.linked && within(u, post, 13))) {
       task = 'barracks'
       if (!within(post, h, 14) && !s.council!.warp) doIt('warp', { id: post.id })
       else tryPlace('barracks', post, 3, 10)
       return
     }
+    if (plan === 'regroup' && post.id !== camp) {
+      camp = post.id
+      const veterans = army.filter((t) => !within(t, post, 42))
+      if (
+        veterans.length &&
+        doIt('march', { ids: veterans.map((t) => t.id), x: post.x + 2.5, y: post.y + 1.5 })
+      ) {
+        waiting = s.tick + HZ * 18
+      }
+    }
     const recruits = army.filter((u) => within(u, post, 42))
-    if (!post.drill && recruits.length < 10) {
+    if (!post.drill && recruits.length < 10 && s.tick >= waiting) {
       const k: Kind = !recruits.some((u) => u.kind === 'mender')
         ? 'mender'
         : !recruits.some((u) => u.kind === 'siege')
@@ -205,7 +230,41 @@ export function ai(m: Match, owner = 1, verbose = false) {
             : recruits.length % 2
               ? 'warden'
               : 'guard'
-      doIt('train', { id: post.id, kind: k })
+      if (draft) {
+        const wish: Kind[] = [
+          k,
+          'siege',
+          'mender',
+          'ranger',
+          'warden',
+          'hexer',
+          'rider',
+          'guard',
+          'reaper',
+          'cantor',
+        ]
+        const choice = wish.find((t) => s.choices.includes(t))
+        if (!choice && recruits.length < 7) {
+          if (plan !== 'noRoll') doIt('refresh')
+          else {
+            const offer = s.choices.slice().sort((a, b) => DEFS[a].cost - DEFS[b].cost)
+            const match = allies.find((t) => t.level === 1 && m.price(t).saving)
+            if (match && doIt('upgrade', { id: match.id, kind: match.kind })) return
+            if (tryPlace(offer[0], post, 3, 10)) return
+          }
+        }
+        if (
+          choice &&
+          plan !== 'noRoll' &&
+          (k === 'mender' || k === 'siege') &&
+          k !== choice &&
+          s.council!.redraws < 3 &&
+          s.bone >= 75 &&
+          doIt('refresh')
+        )
+          return
+        if (choice) doIt('train', { id: post.id, kind: choice })
+      } else doIt('train', { id: post.id, kind: k })
     }
     if (task !== 'storm' || s.tick > attackAt + 700) {
       task = 'prepare'
@@ -242,7 +301,7 @@ export function campaign(
     if (s.tick % HZ === 0) for (const think of keepers) think()
     m.selectSeat(1)
     m.step()
-    if (s.tick % 20 === 0 && s.units.some((u) => u.kind === 'barracks') && !first) first = m.save()
+    if (s.tick % 20 === 0 && s.units.some((u) => u.kind === 'outpost' && u.drill) && !first) first = m.save()
     if (
       s.tick % 4 === 0 &&
       s.war!.captured.filter(Boolean).length < 3 &&

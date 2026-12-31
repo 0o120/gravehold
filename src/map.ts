@@ -606,6 +606,14 @@ export class Nav {
       people.every((p) => this.seen[cell(n, p)])
     )
   }
+  /** A cell beside a Heart can be inside its attack radius but sealed off
+   * from every road. Use the same component as placement for new arrivals. */
+  reachable(p: Point) {
+    const n = this.world.n
+    if (p.x < 0 || p.y < 0 || p.x >= n || p.y >= n) return false
+    if (!this.valid) this.connected()
+    return !!this.seen[cell(n, p)]
+  }
   /** Returns an empty string iff this footprint is legal. For most placements
    * the one-cell apron stays connected, so no global search is necessary. */
   check(p: Point, size: number, actor?: Point, mobiles?: readonly Point[]): string {

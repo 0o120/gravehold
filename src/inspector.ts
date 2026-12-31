@@ -8,7 +8,7 @@ import {
   nextTier,
   interval,
   specialization,
-  MASTERY,
+  masteries,
   blastRadius,
   jumps,
   pierces,
@@ -37,6 +37,7 @@ import {
 import { supplyRadius, links, guardCycle, guardCapacity, commandPost, seatName } from './conquest'
 import { activity, interceptLimit, interceptRange } from './intent'
 import { role } from './units'
+import { usesCardEconomy, campArmor } from './economy'
 import { btn, keyBtn, cost, image, seconds } from './icons'
 
 export type InspectMode = 'stats' | 'details' | 'salvage' | 'mastery' | 'temper' | 'bond' | 'release' | 'fold'
@@ -74,7 +75,7 @@ function metrics(m: Match, u: Unit) {
     const health = metric('Max health', (v) => v.maxHp)
     if (u.kind === 'fence') return health + stat('Armor', armor(u)) + stat('Refund', m.price(u).salvage)
     if (u.kind === 'outpost')
-      return health + metric('Bone / sec', incomeFrom) + metric('Radius', supplyRadius)
+      return health + metric('Bone / sec', (v) => incomeFrom(v, s.version)) + metric('Radius', supplyRadius)
     if (u.kind === 'barracks')
       return (
         health +
@@ -89,7 +90,7 @@ function metrics(m: Match, u: Unit) {
       )
     return (
       health +
-      metric('Bone / sec', incomeFrom) +
+      metric('Bone / sec', (v) => incomeFrom(v, s.version)) +
       (u.kind === 'crypt'
         ? stat('Waves', s.stats.cleared + (s.war ? ' cleared' : ' / 12'))
         : stat('Outpost', u.bonus ? '×2 bonus' : 'None'))
@@ -193,10 +194,10 @@ function dossier(m: Match, u: Unit) {
     extra +=
       stat('Garrison', u.path === 1 ? 'Wardens' : 'Guards') + stat('Train cycle', seconds(guardCycle(u)))
   if (u.kind === 'gatehouse') extra += stat('Cooldown', travelTime(u) + 's')
-  if (u.kind === 'vault') extra += stat('Income', incomeFrom(u) + '/s')
+  if (u.kind === 'vault') extra += stat('Income', incomeFrom(u, s.version) + '/s')
   if (d.cost)
     extra +=
-      stat('Base cost', u.free ? 'Free' : d.cost) +
+      stat('Base cost', u.free ? 'Free' : (u.builtFor ?? d.cost)) +
       stat('Build time', amount(duration(s, u.kind) / HZ) + 's') +
       stat('Salvage', price.salvage)
   if (strikes(u)) extra += stat('DPS per target', perSecond(m, u))
@@ -215,10 +216,10 @@ function dossier(m: Match, u: Unit) {
     if (log.healing || u.kind === 'well' || u.kind === 'mender')
       extra += stat('Restored', log.healing.toLocaleString('en-US'))
     if (log.shield || u.kind === 'cantor') extra += stat('Shields given', log.shield.toLocaleString('en-US'))
-    if (log.bone || incomeFrom(u)) extra += stat('Bone earned', log.bone.toLocaleString('en-US'))
+    if (log.bone || incomeFrom(u, s.version)) extra += stat('Bone earned', log.bone.toLocaleString('en-US'))
     if (log.taken) extra += stat('Damage taken', log.taken.toLocaleString('en-US'))
   }
-  const mastery = specialization(u),
+  const mastery = specialization(u, s.version),
     temper = u.temper !== undefined ? forgePaths(u.kind)[u.temper] : null
   const bond = u.bond !== undefined ? BELLS[u.bond] : null
   const facts = [
@@ -263,7 +264,14 @@ function changes(m: Match, u: Unit, i: number) {
       delta('Range', reach(u, s), reach(v, s)),
       delta('Interval', speed(m, u), speed(m, v), 's'),
     )
-  if (incomeFrom(u)) lines.push(delta('Bone/s', incomeFrom(u), incomeFrom(v)))
+  const now = incomeFrom(u, s.version),
+    next = incomeFrom(v, s.version)
+  if (next !== now) {
+    const { gross, limit } = m.economy()
+    lines.push(delta('Bone/s', now, next))
+    if (gross + next - now > limit)
+      lines.push(gross >= limit ? 'Income at limit' : 'Only +' + (limit - gross) + '/s now')
+  }
   if (u.kind === 'outpost')
     lines.push(delta('Radius', supplyRadius(u), supplyRadius(v)), delta('Link', links(u), links(v)))
   if (u.kind === 'barracks')
@@ -282,7 +290,7 @@ function branches(m: Match, u: Unit, head: string, mode: InspectMode, trade: boo
     ? BELLS.map((b) => ({ name: b.icon + ' ' + b.name, description: b.bond }))
     : mode === 'temper'
       ? forgePaths(u.kind)
-      : MASTERY[u.kind]!
+      : masteries(u.kind, s.version)!
   const blocked = u.refit ? 'Refitting · ' + seconds(u.refit) : shortage
   const prefix = mode === 'mastery' ? 'special' : mode
   const offers = options
@@ -346,10 +354,11 @@ export function inspect(m: Match, u: Unit, ids: number[], order: string, mode: I
       '<b>' +
       (m.assaulting(u.assignment.fort) ? 'Ward broken' : 'Ward · enter the circle') +
       '</b> ' +
+      (campArmor(s, u.assignment.fort) ? 'Camp armor ' + campArmor(s, u.assignment.fort) + '%. ' : '') +
       d.description
   const shortage = shortfall(m, price.upgrade)
   if (!multi && friendly) {
-    const chosen = specialization(u),
+    const chosen = specialization(u, s.version),
       cooldown = u.refit ? 'Refitting · ' + seconds(u.refit) : ''
     const lock = u.ability ? 'Finish Last Chime first.' : cooldown
     if (
@@ -361,7 +370,9 @@ export function inspect(m: Match, u: Unit, ids: number[], order: string, mode: I
     if (u.level < 5) {
       if (u.level === 1)
         description =
-          '<b>Next</b> ' + d.upgrade + (d.damage ? ' · +' + (nextTier(u).maxHp - u.maxHp) + ' HP' : '')
+          '<b>Next</b> ' +
+          (usesCardEconomy(s) && u.kind === 'crypt' ? 'Fortify and earn 3 Bone/s' : d.upgrade) +
+          (d.damage ? ' · +' + (nextTier(u).maxHp - u.maxHp) + ' HP' : '')
       if (u.level === 2) description = '<b>' + property(m, u) + '</b> Choose a mastery.'
       if (u.level === 3) description = '<b>' + chosen?.name + '</b> Choose a temper.'
       if (u.level === 4)
@@ -376,6 +387,15 @@ export function inspect(m: Match, u: Unit, ids: number[], order: string, mode: I
           (trade ? 'Keep ' : 'Use ') + d.name + ' card · ' + price.saving + ' Bone discount',
           'credit' + (trade ? ' on' : ''),
         )
+      }
+      if (!why && usesCardEconomy(s) && u.level === 1 && ['crypt', 'vault', 'outpost'].includes(u.kind)) {
+        const { limit, gross } = m.economy()
+        const gain = incomeFrom(nextTier(u), s.version) - incomeFrom(u, s.version)
+        if (gain && gross + gain > limit)
+          description +=
+            '<span class="shortfall">' +
+            (gross >= limit ? 'Income at limit.' : 'Only +' + (limit - gross) + '/s at current limit.') +
+            '</span>'
       }
       if (why) description += '<span class="shortfall" role="status">' + why + '</span>'
       else if (s.status === 'wave' && refitSeconds(u)) description += ' <b>2s refit</b>'

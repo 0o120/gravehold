@@ -33,6 +33,21 @@ import {
   siegeWave,
 } from './conquest'
 import { type Ledger, beginLedger, record } from './ledger'
+import {
+  CURRENT_RULES,
+  usesCardEconomy,
+  RESERVE,
+  committed,
+  incomeLimit,
+  permanent,
+  cardOrder,
+  availableCard,
+  canRedraw,
+  poolFor,
+  buildPrice,
+  campArmor,
+  incomeFrom,
+} from './economy'
 export const HZ = 20
 export const CHIME = { range: 6.5, angle: 2.32, cooldown: 280, windup: 8 }
 export const BELL = { range: BASE_BELL_RANGE, cooldown: 950, lockout: 140 }
@@ -49,7 +64,6 @@ import {
   hpGain,
   power,
   interval,
-  incomeFrom,
   jumps,
   pierces,
   pulses,
@@ -67,7 +81,7 @@ import {
 export { reach } from './progression'
 import {
   DEFS,
-  EXPANSION,
+  LEGACY_EXPANSION,
   TOWERS,
   TROOPS,
   BASIC,
@@ -146,6 +160,7 @@ export type Unit = Point & {
   gallop?: number
   invested?: number
   bondPaid?: number
+  builtFor?: number
   boost?: number
   slowed?: number
   slowUntil?: number
@@ -543,7 +558,7 @@ export class Match {
     this.paths.clear()
     reconnect(this.state)
   }
-  constructor(world: World, site: number, tutorial = false, rules = 5, players = 1) {
+  constructor(world: World, site: number, tutorial = false, rules = CURRENT_RULES, players = 1) {
     this.world = world
     this.nav = new Nav(world, site, world.frontier ? [] : undefined)
     this.grid = new Grid(world.n)
@@ -705,7 +720,9 @@ export class Match {
   static replay(record: Replay) {
     const { version, gen, n, seed, site, code, lesson, tick, log } = record
     if (
-      ![1, 2, 3, 4, 5].includes(version) ||
+      !Number.isInteger(version) ||
+      version < 1 ||
+      version > CURRENT_RULES ||
       ![192, 256].includes(n) ||
       !Number.isSafeInteger(tick) ||
       tick < 0
@@ -728,7 +745,13 @@ export class Match {
   }
   static load(json: string) {
     const state = JSON.parse(json) as State
-    if (!state || ![1, 2, 3, 4, 5].includes(state.version) || ![192, 256].includes(state.n))
+    if (
+      !state ||
+      !Number.isInteger(state.version) ||
+      state.version < 1 ||
+      state.version > CURRENT_RULES ||
+      ![192, 256].includes(state.n)
+    )
       throw new Error('Unsupported checkpoint')
     // Verify the actor slots and the complete keeper roster before
     // attaching any loaded state to the renderer or the autosave loop.
@@ -796,7 +819,38 @@ export class Match {
           (!wallet.council || wallet.council.ranks?.length !== 3 || wallet.choices.length !== 4))
       )
         throw Error('Incomplete keeper inventory')
+      if (usesCardEconomy(state)) {
+        const pool = poolFor(state)
+        const pins = wallet.council!.pinned
+        const reserved = wallet.jobs.filter((j) => !j.repair && !permanent(state, j.kind)).map((j) => j.kind)
+        for (const post of units) {
+          if (post.owner !== i + 1 || !post.drill) continue
+          const order = post.drill
+          if (
+            !war ||
+            post.kind !== 'outpost' ||
+            !isTroop(order.kind) ||
+            order.cost !== DEFS[order.kind].cost ||
+            !Number.isInteger(order.left) ||
+            !Number.isInteger(order.duration) ||
+            order.left < 1 ||
+            order.left > order.duration
+          )
+            throw Error('Invalid recruitment order')
+          reserved.push(order.kind)
+        }
+        if (
+          !Array.isArray(pins) ||
+          new Set(wallet.choices).size !== 4 ||
+          [...wallet.choices, ...wallet.bag].some((k) => !pool.includes(k)) ||
+          new Set(reserved).size !== reserved.length ||
+          [...pins, ...reserved].some((k) => !wallet.choices.includes(k)) ||
+          wallet.jobs.some((j) => j.kind === 'barracks')
+        )
+          throw Error('Invalid blueprint inventory')
+      }
     }
+    if (usesCardEconomy(state) && units.some((t) => t.kind === 'barracks')) throw Error('Retired building')
     const world = state.war ? frontierWorld(state.n, state.seed) : generate(state.n, state.seed)
     if (world.version !== state.gen || world.code !== state.code) throw new Error('Different map version')
     if (war && war.secured?.length !== world.outposts.length) throw Error('Incomplete map progress')
@@ -852,9 +906,12 @@ export class Match {
   price(u: Unit, trade = false) {
     const base = DEFS[u.kind].cost || (u.kind === 'knell' ? 90 : 160)
     const full = this.state.council
-      ? promotionCost(u.kind, u.level)
+      ? promotionCost(u.kind, u.level, this.state.version)
       : Math.ceil(base * (u.level === 1 ? 0.75 : 1.45))
-    const slot = this.state.council && this.owns(u) && u.level < 5 ? this.state.choices.indexOf(u.kind) : -1
+    const slot =
+      this.state.council && this.owns(u) && u.level < 5 && availableCard(this.state, u.kind)
+        ? this.state.choices.indexOf(u.kind)
+        : -1
     const saving = slot >= 0 ? Math.floor(full * 0.35) : 0
     return {
       slot,
@@ -864,7 +921,7 @@ export class Match {
       echo: this.state.council ? 0 : u.level === 1 ? 1 : u.kind === 'fence' ? 1 : 2,
       repair: Math.ceil(((u.maxHp - u.hp) * base * 0.45) / u.maxHp),
       salvage: this.state.council
-        ? Math.floor(((u.free ? 0 : base) + (u.invested ?? 0)) * 0.55)
+        ? Math.floor(((u.free ? 0 : (u.builtFor ?? base)) + (u.invested ?? 0)) * 0.55)
         : Math.floor(base * (u.level === 3 ? 1.3 : u.level === 2 ? 0.8 : 0.55)),
     }
   }
@@ -1042,10 +1099,22 @@ export class Match {
     })
     this.sight!.refresh(s.units)
   }
+  private fulfillCard(kind: Kind) {
+    const s = this.state
+    const slot = s.choices.indexOf(kind)
+    if (slot < 0) return
+    s.council!.pinned = s.council!.pinned.filter((k) => k !== kind)
+    this.deal(slot)
+  }
   private train(u: Unit, kind: Kind) {
     const s = this.state
     if (!commandPost(u) || !this.owns(u) || !u.hp || !u.linked) return 'Select a connected post or barracks'
     if (!TRAINABLE.includes(kind)) return 'Choose a recruit'
+    if (usesCardEconomy(s)) {
+      if (u.kind !== 'outpost') return 'Select a connected Lantern Post'
+      if (!s.choices.includes(kind)) return 'Roll this troop into your hand first'
+      if (cardOrder(s, kind)) return 'Card already in use'
+    }
     if (u.drill) return 'Already training'
     const cost = DEFS[kind].cost
     if (s.bone < cost) return 'Need ' + (cost - s.bone) + ' more Bone'
@@ -1058,7 +1127,7 @@ export class Match {
   private recruiting(u: Unit) {
     if (!u.linked || u.refit) return
     const s = this.state
-    const free = u.kind === 'barracks' && !u.disabled
+    const free = !usesCardEconomy(s) && u.kind === 'barracks' && !u.disabled
     if (!free && !u.drill) return
     if (free && !u.guardTicks) u.guardTicks = guardCycle(u)
     if (free && u.guardTicks! > 1) u.guardTicks!--
@@ -1077,8 +1146,10 @@ export class Match {
       return
     }
     const recruit = this.add(paid ? u.drill!.kind : u.path === 1 ? 'warden' : 'guard', spot)
-    if (paid) u.drill = undefined
-    else {
+    if (paid) {
+      if (usesCardEconomy(s)) this.fulfillCard(u.drill!.kind)
+      u.drill = undefined
+    } else {
       u.guardTicks = guardCycle(u)
       recruit.post = u.id
       recruit.free = true
@@ -1169,6 +1240,9 @@ export class Match {
   hasWaystone() {
     return !!this.state.war || this.state.units.some((u) => u.kind === 'gatehouse' && u.hp > 0)
   }
+  private openGround(p: Point) {
+    return this.state.version >= 6 ? this.nav.reachable(p) : this.nav.dist(p, this.nav.fields[0]) >= 0
+  }
   private landing(u: Unit, travel = true) {
     const n = this.world.n,
       min = DEFS[u.kind].size / 2 + 0.5
@@ -1179,7 +1253,7 @@ export class Match {
         for (let y = -r; y <= r; y++) {
           if (Math.max(Math.abs(x), Math.abs(y)) !== r) continue
           const p = { x: u.x + x, y: u.y + y }
-          if (p.x < 0 || p.x >= n || p.y < 0 || p.y >= n || this.nav.dist(p, this.nav.fields[0]) < 0) continue
+          if (p.x < 0 || p.x >= n || p.y < 0 || p.y >= n || !this.openGround(p)) continue
           if (
             !this.state.units.some(
               (t) => t.hp > 0 && (!travel || t !== this.hero) && DEFS[t.kind].speed && d2(p, t) < 0.81,
@@ -1195,8 +1269,12 @@ export class Match {
   private clearBondAuras() {
     for (const u of this.state.units) if (u.auras) u.auras = 0
   }
-  outposts(owner = this.player) {
+  outposts(owner = this.player, adding?: Point) {
     const held = new Set<number>()
+    if (adding) {
+      const i = this.world.outposts.findIndex((p) => d2(p, adding) < 64)
+      if (i >= 0) held.add(i)
+    }
     for (const u of this.state.units) {
       if (
         u.team !== 1 ||
@@ -1216,12 +1294,38 @@ export class Match {
   hearthIncome() {
     return rank(this.state, 2) > 0 ? Math.min(3, this.outposts()) : 0
   }
+  economy() {
+    const s = this.state
+    const modern = usesCardEconomy(s)
+    const heart = this.crypt.hp ? incomeFrom(this.crypt, s.version) : s.war && !this.exploring ? 1 : 0
+    const hearths = this.hearthIncome()
+    let vaults = 0,
+      posts = 0
+    for (const u of s.units) {
+      if (!this.owns(u) || u.hp <= 0) continue
+      if (u.kind === 'vault') vaults += incomeFrom(u, s.version)
+      else if (u.kind === 'outpost') posts += incomeFrom(u, s.version)
+    }
+    const gross = heart + hearths + vaults + posts
+    const limit = modern ? incomeLimit(s) : Infinity
+    const escrow = modern ? committed(s) : 0
+    const room = modern ? Math.max(0, RESERVE - s.bone - escrow) : Infinity
+    const rate = Math.min(gross, limit, room)
+    return { heart, hearths, vaults, posts, gross, limit, escrow, rate, full: room === 0 }
+  }
   incomeRate() {
-    return (
-      this.state.units.reduce((n, u) => n + (u.hp > 0 && this.owns(u) ? incomeFrom(u) : 0), 0) +
-      this.hearthIncome() +
-      (this.state.war && !this.crypt.hp && !this.exploring ? 1 : 0)
-    )
+    return this.economy().rate
+  }
+  /** Expected after completion with all other sources unchanged. Purchases
+   * can make room in the reserve, so compare sustainable production rates. */
+  siteIncome(kind: 'vault' | 'outpost', p: Preview) {
+    const { gross, limit, hearths } = this.economy()
+    const next = rank(this.state, 2) > 0 ? Math.min(3, this.outposts(this.player, p)) : 0
+    const potential =
+      incomeFrom({ kind, level: 1, linked: true, deposit: p.deposit, bonus: p.bonus }, this.state.version) +
+      next -
+      hearths
+    return { potential, gain: Math.min(limit, gross + potential) - Math.min(limit, gross) }
   }
   private bonus(p: Point) {
     return this.world.outposts.some((o) => d2(o, p) < 64)
@@ -1255,7 +1359,8 @@ export class Match {
       p.y > this.world.n - size / 2
     )
       return fail('Outside the cemetery')
-    if (!d.cost) return fail('Unavailable blueprint')
+    if (!d.cost || (usesCardEconomy(s) && kind === 'barracks')) return fail('Unavailable blueprint')
+    if (!committing && cardOrder(s, kind)) return fail('Card already in use')
     if (s.war) {
       if (this.exploring) return fail('Found a Heart first')
       if (!this.known(p)) {
@@ -1286,11 +1391,9 @@ export class Match {
     }
     if (
       !committing &&
-      !(s.war && EXPANSION.includes(kind)) &&
+      !permanent(s, kind) &&
       !s.choices.includes(kind) &&
-      (s.council || !LEGACY_ARMORY.includes(kind)) &&
-      kind !== 'ballista' &&
-      kind !== 'fence'
+      (s.council || !LEGACY_ARMORY.includes(kind))
     )
       return fail('Blueprint already used')
     if (s.reform) return fail('Knell is reforming')
@@ -1329,7 +1432,8 @@ export class Match {
         // Only a footprint at or touching this approach can invalidate it.
         p.route = current.some((q) => inside(q, p, size + 2)) ? this.nav.preview(p, size, gate) : current
       }
-      if (s.bone < d.cost) return fail('Need ' + (d.cost - s.bone) + ' more Bone')
+      const price = buildPrice(s, kind)
+      if (s.bone < price) return fail('Need ' + (price - s.bone) + ' more Bone')
       if (!s.council && s.echo < d.echo) return fail('Need ' + (d.echo - s.echo) + ' more Echo')
       if (s.jobs.length >= 24) return fail('Construction queue full')
     }
@@ -1503,7 +1607,12 @@ export class Match {
   private cancel(index: number) {
     const s = this.state
     const job = s.jobs.splice(index, 1)[0]!
-    if (job.slot !== undefined && s.choices[job.slot] === job.replacement && !s.choices.includes(job.kind)) {
+    if (
+      !usesCardEconomy(s) &&
+      job.slot !== undefined &&
+      s.choices[job.slot] === job.replacement &&
+      !s.choices.includes(job.kind)
+    ) {
       const c = s.council
       if (!c || !job.replacement) s.choices[job.slot] = job.kind
       else {
@@ -1519,7 +1628,7 @@ export class Match {
                   ((cmd.action === 'build' || cmd.action === 'upgrade') &&
                     cmd.payload.kind &&
                     !BASIC.includes(cmd.payload.kind) &&
-                    !EXPANSION.includes(cmd.payload.kind)),
+                    !LEGACY_EXPANSION.includes(cmd.payload.kind)),
               )
           : []
         const reused = later.some((cmd) => cmd.action === 'refresh' || cmd.payload.kind === job.replacement)
@@ -1648,12 +1757,12 @@ export class Match {
           u.rallyPoint = undefined
           return ''
         }
-        if (!valid || this.nav.dist({ x, y }, this.nav.fields[0]) < 0)
-          return 'Choose open ground for recruits'
+        if (!valid || !this.openGround({ x, y })) return 'Choose open ground for recruits'
         u.rallyPoint = { x, y }
         return ''
       }
       if (action === 'autoGuard') {
+        if (usesCardEconomy(s)) return 'Unavailable order'
         if (!u || u.kind !== 'barracks' || u.hp <= 0) return 'Select an allied barracks'
         u.disabled = !u.disabled
         return ''
@@ -1724,6 +1833,7 @@ export class Match {
       case 'pin': {
         const c = s.council
         if (!c || !s.choices.includes(kind)) return 'Select a rotating offer'
+        if (cardOrder(s, kind) && !c.pinned.includes(kind)) return 'Card already in use'
         const i = c.pinned.indexOf(kind)
         if (i >= 0) c.pinned.splice(i, 1)
         else {
@@ -1758,7 +1868,7 @@ export class Match {
         const health = u.hp / u.maxHp
         u.maxHp -= gain
         u.hp = Math.max(1, Math.ceil(u.maxHp * health))
-        u.invested = Math.max(0, (u.invested ?? 0) - (u.bondPaid ?? promotionCost(u.kind, 4)))
+        u.invested = Math.max(0, (u.invested ?? 0) - (u.bondPaid ?? promotionCost(u.kind, 4, s.version)))
         u.bondPaid = undefined
         u.level = 4
         u.bond = undefined
@@ -1859,12 +1969,12 @@ export class Match {
         if (!Object.hasOwn(DEFS, kind) || !valid) return 'Choose a valid cell'
         const next = this.preview(kind, x, y)
         if (!next.ok) return next.reason
-        const cost = DEFS[kind].cost,
+        const cost = buildPrice(s, kind),
           echo = s.council ? 0 : DEFS[kind].echo
         pay(cost, echo)
         const job: Job = { ...point(next), id: s.nextId++, kind, cost, echo, progress: 0, repair: 0 }
         s.jobs.push(job)
-        if (s.choices.includes(kind)) {
+        if (!usesCardEconomy(s) && s.choices.includes(kind)) {
           if (s.council && s.ledger)
             job.stock = { sequence: s.sequence, seed: s.council.seed, bag: s.bag.slice() }
           if (s.council?.pinned.includes(kind)) {
@@ -1935,8 +2045,7 @@ export class Match {
           if (s.bone < price.upgrade) return 'Need ' + (price.upgrade - s.bone) + ' more Bone.'
           // Commit the card only after all branch, ownership and currency checks.
           if (trade) {
-            s.council.pinned = s.council.pinned.filter((k) => k !== u.kind)
-            this.deal(price.slot)
+            this.fulfillCard(u.kind)
             if (u.level === 4) u.bondPaid = price.upgrade
           }
           pay(price.upgrade)
@@ -1978,6 +2087,7 @@ export class Match {
       }
       case 'refresh':
         if (s.council) {
+          if (usesCardEconomy(s) && !canRedraw(s)) return 'All cards are pinned or in use'
           const charge = redrawCost(s)
           if (s.bone < charge) return 'Need ' + (charge - s.bone) + ' more Bone.'
           pay(charge)
@@ -2013,10 +2123,17 @@ export class Match {
             const vaults = s.units.filter(
               (t) => this.owns(t) && t.kind === 'vault' && t.hp > 0 && t.path === 1,
             )
-            const bounty = 24 * vaults.length
+            // A diverted enemy can only pay one toll across all Vaults.
+            const bounty = Math.min(
+              24 * vaults.length,
+              usesCardEconomy(s) ? preview.ids.length * 2 : Infinity,
+            )
+            let left = bounty
             for (const v of vaults) {
               const row = s.ledger?.rows[v.id]
-              if (row) row.bone += 24
+              const gain = Math.min(24, left)
+              if (row) row.bone += gain
+              left -= gain
             }
             s.bone += bounty
             s.stats.earned += bounty
@@ -2053,7 +2170,7 @@ export class Match {
         if (action === 'attack' && (!u || u.hp <= 0 || u.team !== 2)) return 'Select a living enemy'
         const moving = ['move', 'rally', 'march', 'patrol'].includes(action)
         if (moving) {
-          if (!valid || this.nav.dist({ x, y }, this.nav.fields[0]!) < 0) return 'Unreachable ground'
+          if (!valid || !this.openGround({ x, y })) return 'Unreachable ground'
           if (
             this.exploring &&
             s.war?.seats.some(
@@ -2078,7 +2195,7 @@ export class Match {
                     t.y >= 0 &&
                     t.x < s.n &&
                     t.y < s.n &&
-                    this.nav.dist(t, this.nav.fields[0]) >= 0 &&
+                    this.openGround(t) &&
                     this.clearLine({ x, y }, t),
                 )
               : this.formation({ x, y }, allies.length)
@@ -2124,7 +2241,7 @@ export class Match {
       for (let j = 0; j < total && slots.length < count; j++) {
         const a = (j * 2 * Math.PI) / total
         const q = { x: p.x + 1.32 * r * cos(a), y: p.y + 1.32 * r * sin(a) }
-        if (this.clearLine(p, q) && this.nav.dist(q, this.nav.fields[0]!) >= 0) slots.push(q)
+        if (this.clearLine(p, q) && this.openGround(q)) slots.push(q)
       }
     }
     return slots
@@ -2246,6 +2363,11 @@ export class Match {
         if (hasAura(u, 1)) value = Math.round(value * 0.8)
         value = Math.max(1, value - armor(u))
       } else {
+        if (u.assignment?.type === 'boss' && !u.marked) {
+          const armor = campArmor(this.state, u.assignment.fort)
+          const origin = this.ids.get(from)?.kind ?? this.state.ledger?.rows[from]?.kind
+          if (armor && origin !== 'siege') value = Math.max(1, Math.round((value * (100 - armor)) / 100))
+        }
         if (u.banner && !u.marked && !u.diverted) {
           const bearer = this.ids.get(u.banner)
           if (bearer && bearer.hp > 0 && !bearer.marked && !bearer.diverted)
@@ -2279,7 +2401,9 @@ export class Match {
         s.stats.kills++
         const elite = DEFS[u.kind].elite
         const gain = s.council
-          ? (elite ? 36 : 2) + (rank(s, 2) >= 2 ? 1 : 0) + (u.diverted && s.relics?.includes(5) ? 3 : 0)
+          ? (elite ? 36 : 2) +
+            (rank(s, 2) >= 2 ? 1 : 0) +
+            (u.diverted && s.relics?.includes(5) ? (usesCardEconomy(s) ? 1 : 3) : 0)
           : elite
             ? 22
             : 2
@@ -2359,8 +2483,7 @@ export class Match {
         for (let i = -r; i <= r; i++) {
           if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue
           const q = { x: job.x + i, y: job.y + j }
-          if (this.nav.dist(q, this.nav.fields[0]) >= 0 && !this.nav.blocked[(q.y | 0) * s.n + (q.x | 0)])
-            candidates.push(q)
+          if (this.openGround(q) && !this.nav.blocked[(q.y | 0) * s.n + (q.x | 0)]) candidates.push(q)
         }
       const score = (p: Point) =>
         d2(p, h) + (s.jobs.some((j) => j !== job && inside(p, j, DEFS[j.kind].size)) ? 100 : 0)
@@ -2396,7 +2519,9 @@ export class Match {
         this.nav.set(job, d.size, true)
         this.paths.clear()
       }
+      if (usesCardEconomy(s)) this.fulfillCard(job.kind)
       const u = this.add(job.kind, job)
+      if (usesCardEconomy(s) && job.cost !== d.cost) u.builtFor = job.cost
       u.bonus = preview.bonus
       if (s.war && commandPost(u)) reconnect(s)
       this.fx('build', u, u, 15)
@@ -3334,20 +3459,21 @@ export class Match {
   }
   private income() {
     const s = this.state
-    const crypt = this.crypt.hp > 0 ? incomeFrom(this.crypt) : 1
+    const { rate, heart, hearths } = this.economy()
     const row = s.ledger?.rows[this.crypt.id]
-    if (row) row.bone += crypt
-    let income = crypt + this.hearthIncome()
-    for (const u of s.units)
-      if (this.owns(u) && (u.kind === 'vault' || (u.kind === 'outpost' && u.linked)) && u.hp > 0) {
-        const gain = incomeFrom(u)
-        const vault = s.ledger?.rows[u.id]
-        if (vault) vault.bone += gain
-        income += gain
-        this.fx('income', u, u, 18, 0, gain)
-      }
-    s.bone += income
-    s.stats.earned += income
+    if (row) row.bone += Math.min(rate, heart)
+    let rest = Math.max(0, rate - heart - hearths)
+    for (const u of s.units) {
+      if (!this.owns(u) || !(u.kind === 'vault' || (u.kind === 'outpost' && u.linked)) || u.hp <= 0) continue
+      const gain = Math.min(rest, incomeFrom(u, s.version))
+      if (!gain) continue
+      const source = s.ledger?.rows[u.id]
+      if (source) source.bone += gain
+      rest -= gain
+      this.fx('income', u, u, 18, 0, gain)
+    }
+    s.bone += rate
+    s.stats.earned += rate
   }
   private homePoint() {
     const c = this.crypt.hp ? this.crypt : (this.hearts()[0] ?? this.crypt)
@@ -3355,7 +3481,7 @@ export class Match {
       for (let i = 0; i < 8 * r; i++) {
         const a = (i * Math.PI) / (4 * r)
         const p = { x: Math.floor(c.x + cos(a) * r) + 0.5, y: Math.floor(c.y + sin(a) * r) + 0.5 }
-        if (this.nav.dist(p, this.nav.fields[0]!) >= 0) return p
+        if (this.openGround(p)) return p
       }
     return this.world.gates[0]!
   }

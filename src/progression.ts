@@ -1,5 +1,7 @@
 import { DEFS, isTroop, type Kind } from './units'
 import type { Unit, Match, Job } from './sim'
+import { CURRENT_RULES } from './economy'
+export { incomeFrom } from './economy'
 import { rank, hasAura, isWeapon, towerReach } from './rites'
 
 type Mastery = { name: string; description: string }
@@ -19,7 +21,7 @@ export const MASTERY: Partial<Record<Kind, [Mastery, Mastery]>> = {
   ],
   mender: [option('Restoration', 'Heal up to 7 allies at once.'), option('Lifesong', 'Pulse every second.')],
   crypt: [
-    option('Royal Mint', 'Earn 7 Bone per second.'),
+    option('Royal Mint', 'Produce 5 Bone per second.'),
     option('Undying Heart', 'Extra fortification. Restore 10 health per second.'),
   ],
   knell: [
@@ -46,7 +48,7 @@ export const MASTERY: Partial<Record<Kind, [Mastery, Mastery]>> = {
   ],
   vault: [
     option('Full Tithe', 'Gain another 1 Bone/s, doubled at outposts.'),
-    option('Toll Collector', 'Earn 24 Bone whenever a bell diverts enemies.'),
+    option('Toll Collector', 'Earn 2 Bone per diverted enemy, up to 24 per Vault per ring.'),
   ],
   frost: [
     option('Permafrost', 'Slow targets by 65% for 3s.'),
@@ -104,7 +106,15 @@ export const SONGS = [
   { name: 'Ember', title: 'Fury', effect: 'Allies deal 30% more damage', color: '#ffad70' },
 ]
 export const SONG_TICKS = 240
-export const specialization = (u: Unit) => (u.path === undefined ? undefined : MASTERY[u.kind]?.[u.path])
+export function masteries(kind: Kind, version = CURRENT_RULES) {
+  if (kind === 'crypt' && version < 6)
+    return [option('Royal Mint', 'Earn 7 Bone per second.'), MASTERY.crypt![1]]
+  if (kind === 'vault' && version < 6)
+    return [MASTERY.vault![0], option('Toll Collector', 'Earn 24 Bone whenever a bell diverts enemies.')]
+  return MASTERY[kind]
+}
+export const specialization = (u: Unit, version = CURRENT_RULES) =>
+  u.path === undefined ? undefined : masteries(u.kind, version)?.[u.path]
 export const hpGain = (u: Unit, path?: number) => {
   const base = DEFS[u.kind].hp
   if (u.level === 3) {
@@ -151,15 +161,6 @@ export function reach(u: Unit, s?: Active) {
     (radius + ext) * (u.temper === 1 && u.kind !== 'knell' && u.kind !== 'beacon' ? 1.25 : 1) +
     (u.kind === 'beacon' && u.temper === 1 ? 3 : 0)
   )
-}
-export function incomeFrom(u: Unit) {
-  const extra = (u.temper === 0 ? 2 : 0) + (u.level === 5 ? 1 : 0)
-  if (u.kind === 'outpost')
-    return u.linked ? (u.level > 1 ? 2 : 1) + (u.path === 1 ? 2 : 0) + (u.deposit ? 2 : 0) + extra : 0
-  if (u.kind === 'crypt') return (u.path === 0 ? 7 : u.level > 1 ? 4 : 2) + extra
-  if (u.kind === 'vault')
-    return (u.deposit ? 1 : 0) + (u.level === 1 ? 1 : u.path === 0 ? 3 : 2) * (u.bonus ? 2 : 1) + extra
-  return 0
 }
 export const moveSpeed = (u: Unit) =>
   DEFS[u.kind].speed * (u.haste ? 1.2 : 1) * (u.kind === 'knell' && u.temper === 1 ? 1.4 : 1)
@@ -210,7 +211,7 @@ export const RELICS = [
     text: 'All buildings, including the Heart Crypt, take 25% less damage.',
   },
   { name: 'Night Scribe', icon: 'book', text: 'Pin a second blueprint. Get two free redraws each wave.' },
-  { name: 'Bell bounty', icon: 'bone', text: 'Each diverted enemy slain pays 3 more Bone.' },
+  { name: 'Bell bounty', icon: 'bone', text: 'Each diverted enemy slain pays 1 more Bone.' },
 ] as const
 export const PRIORITIES = ['Nearest', 'Lead', 'Strongest', 'Banner'] as const
 export const aimable = (kind: Kind) => isWeapon(kind) && kind !== 'organ'

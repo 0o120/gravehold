@@ -32,6 +32,12 @@ try {
       game.speed = 1
       game.m.state.bone = 10426
       game.m.state.council.ranks = [2, 2, 2]
+      // Layout iteration needs each rotating card to be selectable. A
+      // training reservation would open its post instead of placement.
+      for (const t of game.m.state.units) {
+        if (t.drill && game.m.owns(t) && game.m.command('cancelTrain', { id: t.id }))
+          throw Error('Training cancellation failed')
+      }
     },
     readFileSync(conquest ? 'reports/assault-four.json' : 'reports/showcase.json', 'utf8'),
   )
@@ -148,6 +154,18 @@ try {
       }
       s.jobs = originalJobs
       g.hud()
+      g.action('card1')
+      g.action('repeat')
+      s.jobs = [{ id: 100999, kind: 'ballista', x: g.m.crypt.x + 6, y: g.m.crypt.y, cost: 64, progress: 0 }]
+      g.hud()
+      check('repeat refunds')
+      for (const item of ['queue', 'undo']) {
+        const button = document.querySelector('#jobs [data-act=' + item + ']')
+        if (!button?.clientWidth || getComputedStyle(button).visibility !== 'visible')
+          bugs.add('Repeat hides ' + item)
+      }
+      s.jobs = originalJobs
+      g.action('cancel')
       if (s.war) {
         g.select([g.m.hero.id], false)
         g.hud()

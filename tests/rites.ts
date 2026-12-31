@@ -47,8 +47,8 @@ function until(m: Match, test: () => boolean, n = 800) {
   for (let i = 0; i < n && !test(); i++) m.step()
   assert.ok(test(), 'Timeout at ' + m.state.tick + ' ' + m.state.notice)
 }
-function sandbox() {
-  const m = new Match(world, 0, true)
+function sandbox(rules?: number) {
+  const m = new Match(world, 0, true, rules)
   m.state.bone = 20000
   return m
 }
@@ -206,7 +206,8 @@ console.log('All four prior save generations replay and convert without losing o
     seed = s.council!.seed
   ok(m, 'build', order)
   const replacement = [...s.choices]
-  assert.equal(s.council?.pinned.length, 0)
+  assert.deepEqual(replacement, initial)
+  assert.deepEqual(s.council?.pinned, [initial[2]])
   ok(m, 'cancel')
   assert.deepEqual(s.council?.pinned, [initial[2]])
   assert.deepEqual(s.choices, initial)
@@ -303,6 +304,8 @@ console.log('All four prior save generations replay and convert without losing o
   ok(m, 'build', { kind: 'ballista', ...placement })
   until(m, () => !s.jobs.length, 1600)
   assert.equal(m.outposts(), 1)
+  assert.equal(m.incomeRate(), 0, 'Excess test funds have filled the reserve')
+  s.bone = 10
   assert.equal(m.incomeRate(), 3)
   const before = s.bone
   ok(m, 'learned')
@@ -342,8 +345,8 @@ console.log('All four prior save generations replay and convert without losing o
 
 // Interleaved cancellations must never erase an entire role, even when
 // the wildcard became the only card of another type in the meantime.
-{
-  const m = sandbox(),
+for (const rules of [5, 6]) {
+  const m = sandbox(rules),
     s = m.state
   for (let i = 0; i < 5; i++) ok(m, 'refresh')
   assert.deepEqual(s.choices, ['mortar', 'reaper', 'vault', 'frost'])
@@ -353,9 +356,10 @@ console.log('All four prior save generations replay and convert without losing o
   ok(m, 'build', { kind: 'reaper', x: m.crypt.x + 5, y: m.crypt.y + 4 })
   ok(m, 'cancel', { id })
   fullHand(s.choices)
-  assert(s.choices.includes('rider'))
+  assert(s.choices.includes(rules === 5 ? 'rider' : 'reaper'))
   ok(m, 'cancel')
   assert.equal(s.bone, balance)
+  if (rules === 6) assert.deepEqual(s.choices, ['mortar', 'reaper', 'vault', 'frost'])
   fullHand(s.choices)
 }
 // Pin targets in front of real weapons. Mobs enter through the spawn loop,

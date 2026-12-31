@@ -15,8 +15,10 @@ import {
   type Formation,
 } from './conquest'
 import { FORTS, compassName, within, squared, POIS, LINK_RANGE, POST_RADIUS } from './frontier'
-import { isTroop, EXPANSION, TOWERS } from './units'
-import { btn, keyBtn, cost, image, html, seconds, mapLabel } from './icons'
+import { isTroop, shortName, TOWERS } from './units'
+import { buildListFor, cardOrder, canRedraw, usesCardEconomy, campArmor } from './economy'
+import { redrawCost, pinLimit } from './rites'
+import { btn, keyBtn, cost, image, html, seconds, mapLabel, svg } from './icons'
 import { duration } from './progression'
 
 const header = (text: string, action: string = 'pause') =>
@@ -48,7 +50,13 @@ function listing(m: Match) {
    const nearby = m.state.units.filter(
      (u) => m.owns(u) && isTroop(u.kind) && within(u, f.keeps[i], 22),
    ).length
-   const status = cleared ? 'Secured' : w.camps[i] ? 'Camp cleared' : 'Camp active'
+   const status = cleared
+     ? 'Secured'
+     : w.camps[i]
+       ? 'Camp cleared'
+       : usesCardEconomy(m.state)
+         ? 'Armor ' + campArmor(m.state, i) + '%'
+         : 'Camp active'
    return `<article class="fort-card ${cleared ? 'held' : ''}" style="--tone:${cleared ? colors[0] : t.tint}">
    <div class="fort-title">${image('fort' + i)}<div><small>${compassName(f.keeps[i], m.world.n)} · ${status}</small><h3>${t.name}</h3><b>${cleared ? '✓ ' + t.signal : DEFS[t.boss].name + ' · ' + (u ? pct(u) : 'Waiting')}</b></div></div>
    <div class="progress"><i style="width:${u ? pct(u) : 0}"></i></div>
@@ -56,12 +64,13 @@ function listing(m: Match) {
    <div class="row">${btn('visitFort' + i, 'View')}${!cleared ? btn('stage' + i, 'Assault…', nearby + ' troops nearby', 'assault') : ''}</div>
    </article>`
  }).join('')}</div>
- <p>Clear the patrol camp first to cut its faction's reinforcements in half. Each camp pays 55 Bone and each commander pays 125 to every keeper.</p>`
+ <p>Clear a patrol camp to halve reinforcements. ${usesCardEconomy(m.state) ? 'This removes camp armor. Grave Engines and a Hexer’s mark also bypass it.' : ''} Each camp pays 55 Bone and each commander pays 125 to every keeper.</p>`
 }
 function launchPanel(m: Match, i: number, selected: number[], camp = false) {
   const fort = FORTS[i],
     w = m.world.frontier!,
     keep = camp ? w.camps[i] : w.keeps[i]
+  const armor = campArmor(m.state, i)
   const selectedUnits = m.state.units.filter(
     (t) => selected.includes(t.id) && m.owns(t) && isTroop(t.kind) && t.hp > 0,
   )
@@ -72,6 +81,7 @@ function launchPanel(m: Match, i: number, selected: number[], camp = false) {
     .sort((x, y) => squared(x, keep) - squared(y, keep))[0]
   return `<div class="stage-title">${image(camp ? 'camp' : fort.boss)}<div><small>${compassName(keep, m.world.n)} · ${fort.name}</small><h3>${camp ? 'Patrol camp' : DEFS[fort.boss].name}</h3><p>${camp ? fort.threat : DEFS[fort.boss].description}</p></div></div>
  ${m.state.war!.camps[i] ? '<p class="field-copy">Patrol camp cleared · Fewer reinforcements</p>' : '<div class="team-form">' + btn('stage' + i, 'Stronghold', '', camp ? '' : 'on') + btn('raid-' + i, 'Patrol camp', '', camp ? 'on' : '') + '</div>'}
+ ${armor ? '<p class="camp-armor"><b>Camp armor · ' + armor + '% less damage</b> Clear the patrol, mark the commander with a Hexer or attack with a Grave Engine.</p>' : ''}
  <p>${camp ? 'Defeat the patrol for 55 Bone per keeper and halve this faction’s reinforcements. Troops will guard the camp until you order them on.' : 'March to the courtyard and fight along the way. A keeper or soldier must be inside the ward. Leave defenders at home.'}</p>
  ${all.length ? (m.state.jobs.length || m.state.reform ? '<p>Knell is busy. Troops can march without him.</p>' : '<label class="lead-squad"><input type="checkbox" id="lead-with-knell"> Send Knell with the troops</label>') : ''}
  <div class="dispatch">
@@ -87,15 +97,18 @@ function launchPanel(m: Match, i: number, selected: number[], camp = false) {
 const buildList = (
   m: Match,
 ) => `<p class="field-copy">Your Heart covers 23 tiles. Knell scouts new ground on the way to a post. Keep posts at least ${POST_SPACING} tiles apart. A broken link stops income, training and warps.</p>
- <div class="works-grid">${EXPANSION.map((k, i) => {
-   const d = DEFS[k]
-   return btn(
-     'place-' + k,
-     `${image(k)}<span><b>${d.name}</b><small>${i === 0 ? 'Link up to ' + LINK_RANGE + ' tiles away. Adds ' + POST_RADIUS + ' tiles of territory, travel and 1 Bone/s.' : d.description}</small><strong>${cost(d.cost)} · ${duration(m.state, k) / HZ}s</strong></span>`,
-     d.name,
-     'works' + (m.state.bone < d.cost ? ' unfunded' : ''),
-   )
- }).join('')}</div>
+ <div class="works-grid${usesCardEconomy(m.state) ? ' posts-only' : ''}">${buildListFor(m.state)
+   .map((k, i) => {
+     const d = DEFS[k]
+     return btn(
+       'place-' + k,
+       `${image(k)}<span><b>${d.name}</b><small>${i === 0 ? 'Link up to ' + LINK_RANGE + ' tiles away. Adds ' + POST_RADIUS + ' tiles of territory, travel and ' + (usesCardEconomy(m.state) ? 'reinforcements. Bone fields add 2 Bone/s.' : '1 Bone/s.') : d.description}</small><strong>${cost(d.cost)} · ${duration(m.state, k) / HZ}s</strong></span>`,
+       d.name,
+       'works' + (m.state.bone < d.cost ? ' unfunded' : ''),
+     )
+   })
+   .join('')}</div>
+ ${usesCardEconomy(m.state) ? '<p class="field-copy hand-note">Raise troops from your hand. A linked post can use a troop card while Knell works elsewhere.</p>' : ''}
  <h3>Linked bases</h3>${baseList(m)}`
 function baseList(m: Match) {
   const s = m.state
@@ -114,21 +127,100 @@ function baseList(m: Match) {
           : t.drill
             ? 'Training · ' + seconds(t.drill.left)
             : pct(t)
-      return `<article class="base-row">${image(t.kind)}<div><b>${here}</b><small>${seatName(t.owner)} · ${status}</small></div><div class="row">
+      return `<article class="base-row${usesCardEconomy(s) && owned && post ? ' own-post' : ''}">${image(t.kind)}<div><b>${here}</b><small>${seatName(t.owner)} · ${status}</small></div><div class="row">
     ${btn('locateBase' + t.id, 'Find')}
+    ${usesCardEconomy(s) && post && owned ? btn('recruit' + t.id, t.drill ? 'Orders' : 'Train', 'Use a troop card at this post') : ''}
     ${lost ? btn('restore' + t.id, 'Rebuild ' + cost(110)) : !owned && !crypt && !post ? '' : post || crypt ? btn('travel' + t.id, s.council!.warp ? seconds(s.council!.warp) : 'Warp') : btn('recruit' + t.id, 'Train')}
    </div></article>`
     })
     .join('')
 }
+function fromHand(m: Match, post: Unit) {
+  const s = m.state,
+    price = redrawCost(s),
+    held = s.council!.pinned,
+    ready = canRedraw(s)
+  const offers = s.choices
+    .filter(isTroop)
+    .map((k) => {
+      const d = DEFS[k],
+        busy = cardOrder(s, k),
+        need = d.cost - s.bone
+      const reason = busy
+        ? 'In use'
+        : !post.linked
+          ? 'Cut off'
+          : post.drill
+            ? 'Post busy'
+            : need > 0
+              ? need + ' short'
+              : 'Train'
+      const label = 'Slot ' + (s.choices.indexOf(k) + 3) + ' · ' + (duration(s, k) + HZ) / HZ + 's'
+      return btn(
+        'raise-' + post.id + '-' + k,
+        image(k) +
+          '<span><small>' +
+          label +
+          '</small><b>' +
+          d.name +
+          '</b><small>' +
+          d.description +
+          '</small></span><span class="train-price">' +
+          cost(d.cost) +
+          '<strong>' +
+          reason +
+          '</strong></span>',
+        d.name + ' · ' + d.cost + ' Bone · ' + reason,
+        'recruit choice-recruit' + (reason === 'Train' ? '' : ' unfunded'),
+      )
+    })
+    .join('')
+  const slots = s.choices
+    .map((k, i) => {
+      const pinned = held.includes(k),
+        busy = cardOrder(s, k)
+      const label = busy ? 'In use' : pinned ? 'Pinned' : 'Pin'
+      return btn(
+        'postPin' + i,
+        image(k) + '<span>' + shortName(k) + '</span><small>' + (busy ? '' : svg('pin')) + label + '</small>',
+        label + ' · ' + DEFS[k].name,
+        'hand-pin' + (pinned ? ' on' : '') + (busy ? ' reserved' : ''),
+      )
+    })
+    .join('')
+  const roll = keyBtn(
+    'refresh',
+    svg('refresh') + (ready ? (price ? 'Roll ' + cost(price) : 'Free roll') : 'Held'),
+    'Roll unpinned cards',
+    ready && price <= s.bone ? 'roll-here' : 'roll-here unfunded',
+  )
+  const order = post.drill
+    ? '<div class="reserve-line"><span>' +
+      DEFS[post.drill.kind].name +
+      ' · ' +
+      (post.linked ? seconds(post.drill.left) : 'Paused') +
+      '</span>' +
+      btn('stopDrill' + post.id, 'Refund ' + cost(post.drill.cost)) +
+      '</div>'
+    : ''
+  return `<div class="post-hand">${order}<div class="draft-heading"><h3>Troops in hand</h3>${roll}</div>
+ <p>${offers ? 'Training uses one card and leaves Knell free.' : 'Roll to draw a troop, or spend a card on the field for a wild draw.'}</p>
+ <div class="post-offers">${offers || '<div class="empty-recruits">' + svg('squad') + '<b>No troop cards in hand</b></div>'}</div>
+ <div class="draft-heading"><h3>Rotating cards</h3><b>${held.length} / ${pinLimit(s)} pinned</b></div>
+ <div class="hand-pins">${slots}</div>
+ <p class="field-copy">Roll guarantees a troop and keeps pins and orders.</p></div>`
+}
 function trainPanel(m: Match, t: Unit) {
   const s = m.state,
     d = DEFS[t.kind]
   const guards = s.units.filter((u) => u.post === t.id && u.hp > 0).length
-  return `<div class="stage-title">${image(t.kind)}<div><h3>${d.name} · ${pct(t)}</h3><p>${t.linked ? (t.rallyPoint ? 'Recruits advance to your rally flag.' : 'Recruits guard this base.') : 'Cut off. Reconnect with a Lantern Post.'}</p>
+  const top = `<div class="stage-title">${image(t.kind)}<div><h3>${d.name} · ${pct(t)}</h3><p>${t.linked ? (t.rallyPoint ? 'Recruits advance to your rally flag.' : 'Recruits guard this base.') : 'Cut off. Reconnect with a Lantern Post.'}</p>
  ${t.kind === 'barracks' ? '<p>' + guards + ' / ' + guardCapacity(t) + ' automatic ' + (t.path === 1 ? 'Wardens' : 'Guards') + ' · every ' + seconds(guardCycle(t)) + '</p>' : ''}</div></div>
- <div class="row training-options">${btn('setFlag' + t.id, t.rallyPoint ? 'Move flag' : 'Set rally')}${t.rallyPoint ? btn('dropFlag' + t.id, 'Clear flag') : ''}${t.kind === 'barracks' ? btn('automatic' + t.id, t.disabled ? 'Auto off' : 'Auto on', '', t.disabled ? '' : 'on') : btn('travel' + t.id, 'Warp')}${btn('posts', 'Bases')}</div>
- ${t.drill ? '<div class="reserve-line"><span>' + DEFS[t.drill.kind].name + ' · ' + seconds(t.drill.left) + '</span>' + btn('stopDrill' + t.id, 'Refund ' + cost(t.drill.cost)) + '</div>' : '<p>Choose one recruit to train here. Knell can keep working.</p>'}
+ <div class="row training-options">${btn('setFlag' + t.id, t.rallyPoint ? 'Move flag' : 'Set rally')}${t.rallyPoint ? btn('dropFlag' + t.id, 'Clear flag') : ''}${t.kind === 'barracks' ? btn('automatic' + t.id, t.disabled ? 'Auto off' : 'Auto on', '', t.disabled ? '' : 'on') : btn('travel' + t.id, 'Warp')}${btn('posts', 'Bases')}</div>`
+  if (usesCardEconomy(s)) return top + fromHand(m, t)
+  return (
+    top +
+    `${t.drill ? '<div class="reserve-line"><span>' + DEFS[t.drill.kind].name + ' · ' + seconds(t.drill.left) + '</span>' + btn('stopDrill' + t.id, 'Refund ' + cost(t.drill.cost)) + '</div>' : '<p>Choose one recruit to train here. Knell can keep working.</p>'}
  <div class="recruit-grid">${TRAINABLE.map((k) => {
    const d = DEFS[k],
      time = (duration(s, k) + 20) / 20
@@ -139,6 +231,7 @@ function trainPanel(m: Match, t: Unit) {
      'recruit' + (t.drill || !t.linked || s.bone < d.cost ? ' unfunded' : ''),
    )
  }).join('')}</div>`
+  )
 }
 function discoveries(m: Match) {
   const w = m.world,
@@ -267,7 +360,7 @@ export function frontMenu(m: Match, tab: string, selected: number[]) {
   else body = listing(m)
   const title = war ? 'Conquest' : 'Squad orders'
   return panel(`<header class="book-head"><h2>${title}</h2><span class="treasury">${cost(m.state.bone)}</span>${btn('pause', 'Resume', '', 'primary')}</header>
- ${war ? '<div class="tabs">' + labels.map((t, i) => btn(actions[i], t, '', actions[i] === tab ? 'on' : '')).join('') + '</div>' : ''}
+ ${war ? '<div class="tabs">' + labels.map((t, i) => btn(actions[i], t, '', actions[i] === tab || (actions[i] === 'posts' && tab.startsWith('recruit')) ? 'on' : '')).join('') + '</div>' : ''}
  <div class="book-content">${body}</div>`)
 }
 
@@ -477,7 +570,7 @@ export class FieldCommands {
       return 'Defend the Heart. Build a tower by the marked road.'
     if (!s.units.some((u) => u.kind === 'outpost')) return 'Try Forts → Assault → Plan next post to expand.'
     if (!s.units.some((u) => isTroop(u.kind) && u.owner === this.g.m.owner))
-      return 'Tap a Lantern Post to train troops. Set a rally point to send them ahead.'
+      return 'Train a troop from your hand at a Lantern Post. Set a rally point to send it ahead.'
     if (!s.war!.captured.includes(true) && s.wave <= 3)
       return 'Open Forts and choose Assault. Take a squad into the ward.'
     return ''
@@ -497,7 +590,9 @@ export class FieldCommands {
         ? 'Enter the ward'
         : u.windup
           ? ['Sidestep the charge', 'Move diagonally', 'Close in or back away', 'Find the gap'][i]
-          : ['Clear the shield line', 'Focus Acolytes', 'Avoid the outer ring', 'Watch for golden arcs'][i]
+          : campArmor(m.state, i) && !u.marked
+            ? 'Camp armor · ' + campArmor(m.state, i) + '%'
+            : ['Clear the shield line', 'Focus Acolytes', 'Avoid the outer ring', 'Watch for golden arcs'][i]
       return (
         '<span class="fort-vitals" style="--tone:' +
         FORTS[i].tint +
@@ -667,6 +762,19 @@ export class FieldCommands {
       return true
     }
     if (!g.paused || !this.tab || !el('menu').querySelector('.war-room')) return false
+    if (
+      usesCardEconomy(s) &&
+      this.tab.startsWith('recruit') &&
+      (id === 'refresh' || /^postPin[0-3]$/.test(id))
+    ) {
+      const kind = s.choices[Number(id.slice(-1))]
+      if (g.send(id === 'refresh' ? 'refresh' : 'pin', id === 'refresh' ? {} : { kind })) {
+        this.show(this.tab, true)
+        g.hud()
+        g.save()
+      }
+      return true
+    }
     if (id.startsWith('switch')) {
       this.close()
       this.switchTo(Number(id.slice(6)))
@@ -716,7 +824,7 @@ export class FieldCommands {
     if (!w) return false
     if (id.startsWith('place-')) {
       const k = id.slice(6) as Kind
-      if (!EXPANSION.includes(k)) return true
+      if (!buildListFor(s).includes(k)) return true
       this.close()
       g.clear()
       g.info = false
@@ -857,7 +965,10 @@ export class FieldCommands {
       if (success) {
         if (id.startsWith('raise-')) {
           this.close()
-          g.select([u.id])
+          // The compact inspector covers the hand. Return to the field
+          // so the newly reserved card can open or cancel this order.
+          if (usesCardEconomy(s)) g.select([m.hero.id], false)
+          else g.select([u.id])
           this.toast('Training ' + DEFS[u.drill!.kind].name)
         } else this.show('recruit' + u.id, true)
         g.save()

@@ -244,6 +244,10 @@ try {
       await until(() => game.m.state.units.some((t) => t.kind === 'ballista'))
       await control('posts')
       await check('bases')
+      assert.deepEqual(await p.locator('.works').evaluateAll((list) => list.map((el) => el.dataset.act)), [
+        'place-outpost',
+      ])
+      assert(!/Barracks/.test(await p.locator('#menu').innerText()))
       await control('place-outpost')
       const outpost = await site('outpost', 5, 11)
       await place(outpost, 'beacon')
@@ -262,9 +266,32 @@ try {
       assert(await ev((id) => !!game.m.unitByID(id).rallyPoint, id))
       await control('recruit' + id)
       await check('flag')
-      await control('raise-' + id + '-guard')
-      await until(() => game.m.state.units.some((u) => u.kind === 'guard'))
-      await control('cancel')
+      const options = await p
+        .locator('#menu .choice-recruit')
+        .evaluateAll((buttons) => buttons.map((b) => b.dataset.act))
+      const offer = await ev(() => game.m.state.choices[1])
+      assert.deepEqual(options, ['raise-' + id + '-' + offer])
+      await control('postPin1')
+      await control('refresh', '#menu')
+      assert(await ev((k) => game.m.state.choices[1] === k && game.m.state.council.pinned.includes(k), offer))
+      const trained = await ev(() => game.m.state.nextId)
+      await control('raise-' + id + '-' + offer)
+      assert(
+        await ev(
+          (k) =>
+            game.m.state.choices.includes(k) &&
+            !!document.querySelector('#kit .card.reserved')?.getClientRects().length,
+          offer,
+        ),
+      )
+      await until(({ k, n }) => game.m.state.units.some((u) => u.kind === k && u.id >= n), {
+        k: offer,
+        n: trained,
+      })
+      assert(
+        await ev((k) => !game.m.state.choices.includes(k) && !game.m.state.council.pinned.includes(k), offer),
+      )
+      assert(await ev(() => !game.info))
       await control('posts')
       await control('travel' + id)
       assert(
@@ -288,10 +315,11 @@ try {
       await check('patrol')
       assert(
         await ev(
-          () =>
-            game.m.state.units.some((u) => u.kind === 'guard' && u.patrol) &&
+          (k) =>
+            game.m.state.units.some((u) => u.kind === k && u.patrol) &&
             game.m.company.groups[0].length === 1 &&
             game.m.company.formation === 'line',
+          offer,
         ),
       )
       await control('tactics')
@@ -411,12 +439,11 @@ try {
       await control('pause')
       await checkpoint('forward')
       await control('posts')
-      const hall = await ev(() => game.m.state.units.find((t) => t.kind === 'barracks').id)
-      await control('recruit' + hall)
-      await control('automatic' + hall)
-      assert(await ev((id) => game.m.unitByID(id).disabled, hall))
-      await control('automatic' + hall)
-      await check('barracks')
+      const post = await ev(() => game.m.state.units.find((t) => t.kind === 'outpost' && t.linked).id)
+      await control('recruit' + post)
+      assert.equal(await p.locator('.hand-pins button').count(), 4)
+      assert.equal(await p.locator('[data-act^=automatic]').count(), 0)
+      await check('forward-hand')
       await control('campaign')
       await control('stage0')
       await check('dispatch')

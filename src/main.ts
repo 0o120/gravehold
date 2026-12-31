@@ -12,12 +12,22 @@ import './report.css'
 import './planning.css'
 import './front.css'
 import './shortcuts.css'
+import './economy.css'
 import { frontierWorld } from './frontier'
 import { FieldCommands, surveyShell, conquestSetup } from './front-ui'
 import { warTable, waveHint } from './planning'
 import { battleReport } from './report'
 import { hand, handControls, riteMenu } from './hand'
-import { BASIC, role, EXPANSION, isTroop } from './units'
+import { BASIC, role, isTroop } from './units'
+import {
+  CURRENT_RULES,
+  usesCardEconomy,
+  permanent,
+  cardOrder,
+  availableCard,
+  RESERVE,
+  buildPrice,
+} from './economy'
 import { BELLS, rank, forgePaths, studyBlocked } from './rites'
 import { Chronicle, Playback, clockText, resultCard, score } from './chronicle'
 import { GameSound } from './game-sound'
@@ -255,7 +265,7 @@ export class Game {
     this.size = size
     this.seed = seed
     this.count = seats
-    const m = new Match(frontierWorld(size, seed), 0, this.learn, 5, seats)
+    const m = new Match(frontierWorld(size, seed), 0, this.learn, CURRENT_RULES, seats)
     if (this.eclipse) m.command('eclipse')
     this.start(m)
     this.save()
@@ -494,6 +504,9 @@ export class Game {
     $('toast').textContent = ''
     this.keys.clear()
     if (this.paused) {
+      // An order can finish just before the menu opens, between HUD
+      // updates. Keep the visible hand and wallet in sync with the menu.
+      this.hud()
       this.save()
       this.pausedMenu()
     } else {
@@ -504,6 +517,7 @@ export class Game {
   pausedMenu() {
     menu.innerHTML = `<div class="modal">${frame('Gravehold')}<h2>Paused</h2>
    <p>${this.eclipse ? 'Eclipse · ' : ''}${this.m.world.family} · ${this.m.exploring ? 'Survey' : 'Wave ' + Math.max(1, this.m.state.wave)}</p>${btn('copy', mapLabel(this.m.world.code), 'Copy map code', 'code')}
+   ${!usesCardEconomy(this.m.state) ? '<small class="legacy-rules">Legacy rules · New games use the updated economy.</small>' : ''}
    ${btn('pause', 'Resume', '', 'primary wide')}
    <div class="row">${btn('low', this.v.low ? 'Low power' : 'High quality')}${btn('motion', this.a.reduced ? 'Reduced motion' : 'Full motion')}</div>
    <div class="row">${soundButton()}${btn('help', 'Field guide')}${btn('report', 'Report', 'Battle report')}</div>
@@ -751,13 +765,7 @@ export class Game {
     document.body.classList.toggle('overview', a.overview)
     if (v.scouting) return
     if (this.field.hud()) return
-    if (
-      v.building &&
-      !BASIC.includes(v.building) &&
-      !EXPANSION.includes(v.building) &&
-      !s.choices.includes(v.building)
-    )
-      this.clear()
+    if (v.building && !permanent(s, v.building) && !availableCard(s, v.building)) this.clear()
     if (v.selected.length > 1 || (s.war && v.selected[0] !== m.hero.id)) {
       v.selected = v.selected.filter((id) => {
         const u = m.unitByID(id)
@@ -769,7 +777,7 @@ export class Game {
     document.body.classList.toggle('target', !!(v.building || v.aim || v.bell >= 0))
     mini.hidden = a.overview || (!this.wide && !this.expanded) || (this.wide && this.expanded)
     html('bone', '' + s.bone)
-    const rate = m.incomeRate()
+    const { rate, gross, limit, full, escrow } = m.economy()
     html(
       'chants',
       s.songs
@@ -788,8 +796,27 @@ export class Game {
         )
         .join('') || '',
     )
-    $('bone').parentElement!.title = 'War Table (I) · +' + rate + ' Bone/s'
-    html('income', '+' + rate + '/s')
+    const hint =
+      'War Table (I) · +' +
+      rate +
+      ' Bone/s' +
+      (usesCardEconomy(s)
+        ? ' · ' +
+          gross +
+          ' produced · ' +
+          limit +
+          '/s limit · Passive income stops at ' +
+          RESERVE +
+          ' Bone' +
+          (escrow ? ' including ' + escrow + ' reserved' : '')
+        : '')
+    const purse = $('bone').parentElement!
+    if (purse.title !== hint) {
+      purse.title = hint
+      purse.setAttribute('aria-label', hint)
+    }
+    html('income', full ? 'Full' : '+' + rate + '/s')
+    $('income').classList.toggle('at-limit', full || gross > limit)
     const attacked = m.crypt.hp > 0 && s.tick - (m.crypt.lastHitAt ?? -1000) < 5 * 20
     html('hp', m.crypt.hp ? Math.ceil((m.crypt.hp / m.crypt.maxHp) * 100) + '%' : 'Fallen')
     $('hp').parentElement!.classList.toggle('attacked', attacked || m.crypt.hp <= 0)
@@ -879,15 +906,19 @@ export class Game {
     const cards = this.cards
     const matches = new Set(s.units.filter((t) => m.owns(t) && t.hp > 0 && t.level < 5).map((t) => t.kind))
     if (this.tradingFor && (!u || u.id !== this.tradingFor || !m.price(u).saving)) this.tradingFor = 0
-    const key = [cards.join('.'), s.council!.pinned.join('.'), rank(s, 0)].join('/')
+    const busy = cards.map((k) => cardOrder(s, k)?.kind)
+    const prices = cards.map((k) => buildPrice(s, k))
+    const key = [cards.join('.'), s.council!.pinned.join('.'), rank(s, 0), busy.join('.'), prices[1]].join(
+      '/',
+    )
     if (this.cardKey !== key) {
       this.cardKey = key
       html('kit', hand(cards, s))
     }
     cards.forEach((k, i) => {
       const card = $('kit').children[i]
-      card.classList.toggle('match', i >= 2 && matches.has(k))
-      card.classList.toggle('poor', DEFS[k].cost > s.bone)
+      card.classList.toggle('match', i >= 2 && !busy[i] && matches.has(k))
+      card.classList.toggle('poor', !busy[i] && prices[i] > s.bone)
       card.classList.toggle('on', k === v.building)
     })
     handControls(m, !this.wide && !this.short)
@@ -900,8 +931,14 @@ export class Game {
         wall = v.building === 'fence',
         quick = this.mouseControls && !this.pinned
       const item = d.name + (amount > 1 ? ' × ' + amount : '')
-      content = '<b>' + item + ' ' + cost(amount * d.cost) + '</b> ' + this.placementHint(v.building, quick)
-      const canRepeat = BASIC.includes(v.building) || EXPANSION.includes(v.building)
+      content =
+        '<b>' +
+        item +
+        ' ' +
+        cost(amount * buildPrice(s, v.building)) +
+        '</b> ' +
+        this.placementHint(v.building, quick)
+      const canRepeat = permanent(s, v.building)
       const held = s.council!.pinned.includes(v.building)
       if (!canRepeat) content = '<small class="type-tag">' + role(v.building) + '</small>' + content
       buttons =
@@ -1216,7 +1253,26 @@ export class Game {
       )
     }
     const definition = DEFS[kind]
-    const description = details + definition.description
+    const price = buildPrice(this.m.state, kind)
+    let effect = definition.description
+    if (price > definition.cost)
+      effect = 'Extra Ballistas · +' + (price - definition.cost) + ' Bone. ' + effect
+    if (usesCardEconomy(this.m.state) && (kind === 'vault' || kind === 'outpost')) {
+      const { gain, potential } = this.m.siteIncome(kind, p)
+      if (!potential) effect = '18 tiles of supply. Bone fields pay +2/s.'
+      else if (!gain) effect = 'Income at limit. No extra Bone/s.'
+      else
+        effect =
+          '+' +
+          gain +
+          ' Bone/s' +
+          (potential > gain
+            ? ' at current limit.'
+            : kind === 'vault'
+              ? ' · Pays back in ' + Math.ceil(price / gain) + 's of income.'
+              : ' · 18 tiles of supply.')
+    }
+    const description = details + effect
     if (!quick) return description
     const verb = p.scout ? 'scout and build' : definition.speed ? 'raise' : 'build'
     return description + '<span class="mouse-tip">Click to ' + verb + ' · Shift-click to preview</span>'
@@ -1273,7 +1329,7 @@ export class Game {
           })
         : this.send('build', { kind: v.building, x: p.x, y: p.y })
     if (accepted) {
-      if (this.repeat && (BASIC.includes(v.building) || EXPANSION.includes(v.building))) {
+      if (this.repeat && permanent(s, v.building)) {
         this.pinned = false
         this.wallFrom = this.wallEnd = this.hover = v.preview = undefined
         this.lastJob = s.tick
@@ -1422,7 +1478,7 @@ export class Game {
       u = this.unit
     if (this.field.act(id)) return
     if (id === 'retry') {
-      const run = new Match(m.world, s.site, false, 5, m.seats)
+      const run = new Match(m.world, s.site, false, CURRENT_RULES, m.seats)
       if (s.eclipse) run.command('eclipse')
       this.start(run)
       this.save()
@@ -1462,6 +1518,7 @@ export class Game {
       if (!this.paused) this.pause()
       const i = Number(id.at(-1))
       const top = menu.querySelector('.war-table .book-content')?.scrollTop ?? 0
+      const incomeOpen = menu.querySelector<HTMLDetailsElement>('.war-table .tithe')?.open
       if (id === 'plan') {
         this.planWave = this.planEnemy = 0
       }
@@ -1485,6 +1542,7 @@ export class Game {
         this.save()
       }
       menu.innerHTML = warTable(m, this.planWave, this.planEnemy)
+      if (incomeOpen) menu.querySelector('.war-table .tithe')?.setAttribute('open', '')
       if (!id.startsWith('planWave') && id !== 'plan') menu.querySelector('.book-content')!.scrollTop = top
       return
     }
@@ -1632,8 +1690,7 @@ export class Game {
       this.pinned = false
       v.preview = undefined
     }
-    if (id === 'repeat' && v.building && (BASIC.includes(v.building) || EXPANSION.includes(v.building)))
-      this.repeat = !this.repeat
+    if (id === 'repeat' && v.building && permanent(s, v.building)) this.repeat = !this.repeat
     if (id === 'cancel') {
       if (this.info) this.v.selected = [m.hero.id]
       this.clear()
@@ -1710,8 +1767,13 @@ export class Game {
     if (id === 'repair' && u) this.send('repair', { id: u.id })
     if (id === 'upgrade' && u && this.send('upgrade', { id: u.id, ...trade })) this.tradingFor = 0
     if (id.startsWith('card')) {
-      this.clear()
       const kind = this.cards[+id.slice(4)]
+      const busy = cardOrder(s, kind)
+      if (busy) {
+        this.action(busy.kind === 'train' ? 'recruit' + busy.id : 'queue')
+        return
+      }
+      this.clear()
       v.building = kind
       const center = a.overview ? m.hero : a
       if (a.z < Math.min(12, a.build)) a.fly(center, a.build)

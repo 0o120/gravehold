@@ -3,6 +3,7 @@ import { generate } from '../src/map'
 import { isTroop, TOWERS } from '../src/units'
 import { relicCount } from '../src/progression'
 import { studyBlocked, bondBlocked } from '../src/rites'
+import { buildPrice } from '../src/economy'
 import { writeFileSync } from 'node:fs'
 export type Strategy = 'basic' | 'line' | 'company' | 'forge' | 'draft' | 'battery'
 export function commander(m: Match, style: Strategy, rush = false) {
@@ -24,7 +25,7 @@ export function commander(m: Match, style: Strategy, rush = false) {
     draft = style === 'draft',
     battery = style === 'battery'
   const place = (kind: Kind) => {
-    if (s.bone < DEFS[kind].cost || s.jobs.length >= 2 || s.reform) return false
+    if (s.bone < buildPrice(s, kind) || s.jobs.length >= 2 || s.reform) return false
     for (const r of isTroop(kind) ? [4, 6, 8, 10] : [5, 8, 11]) {
       const count = r === 5 ? 8 : r === 8 ? 12 : 16
       for (let i = 0; i < count; i++) {

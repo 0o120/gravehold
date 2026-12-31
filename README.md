@@ -1,12 +1,14 @@
 # Gravehold · The Three Bells
 
-**1.4.2 · Conquest** is a 2.5D strategy game. Explore the cemetery, choose a home and lead a field army against four strongholds. **Survival** keeps the original twelve-wave defense. Both modes run locally in a browser.
+**1.5.0 · Conquest** is a 2.5D strategy game. Explore the cemetery, choose a home and lead a field army against four strongholds. **Survival** keeps the original twelve-wave defense. Both modes run locally in a browser.
 
 **[Play Gravehold in your browser](https://0o120.github.io/gravehold/)** · [Download the offline ZIP](https://0o120.github.io/gravehold/downloads/Gravehold-Portable.zip) · [Conquest](#conquest) · [Survival](#survival) · [Controls](#controls)
 
 [![Knell leads a company into the Iron Colossus’s ward](docs/gameplay/desktop-conquest-colossus.png)](https://0o120.github.io/gravehold/)
 
 ## Play
+
+**New in 1.5.** Conquest uses one hand for all nine troop types. Bone Barracks and automatic guards have retired from new games. Reroll for a troop, spend an offer on a matching upgrade or train it at a Lantern Post while Knell builds elsewhere. Open the War Table to see the [new economy](docs/balance.md). Continuing an older game keeps its original rules. A fresh game or Retry uses the update.
 
 [Launch the game](https://0o120.github.io/gravehold/) on desktop or mobile. For offline play, extract the [portable ZIP](https://0o120.github.io/gravehold/downloads/Gravehold-Portable.zip) and open `Gravehold.html`. Keep the audio folder beside it. Each browser, path and server origin can have its own saves. Use the local server if your browser restricts storage for local files.
 
@@ -45,10 +47,10 @@ Choose **Conquest → Solo → Explore the map**. Try `GC1-S-ivy` first. Solo pl
 ### Your first expedition
 
 1. **Defend home.** A ridge adds 2 tiles of range to weapon towers. On `GC1-S-ivy`, try the Ridge and a Frost Spire east of the Heart. Build two more towers on the approach. Leave defenders on Guard and start exploring once the road is covered.
-2. **Cross the map.** Open **Forts → Assault → Plan next post** for a suggested site. Adjust it or cancel freely. **Build** or **E** opens the permanent expedition blueprints for manual placement. The Heart supplies 23 tiles. A Lantern Post costs 55 Bone, links up to 31 tiles from an allied Heart or connected post, supplies 18 tiles and earns 1 Bone/s. Separate posts by at least 10 tiles. **Scout + build** sends Knell into the mist and checks the foundation again on arrival. A severed link suspends training, travel and post income until reconnected.
+2. **Cross the map.** Open **Forts → Assault → Plan next post** for a suggested site. Adjust it or cancel freely. **Build** or **E** opens Bases for manual placement. The Heart supplies 23 tiles. A Lantern Post costs 55 Bone, links up to 31 tiles from an allied Heart or connected post, supplies 18 tiles and starts earning 1 Bone/s at two stars. Separate posts by at least 10 tiles. **Scout + build** sends Knell into the mist and checks the foundation again on arrival. A severed link suspends training, travel and post income until reconnected.
 3. **Use the land.** Follow diamonds or open **Forts → Scout**. A village adds a Guard and Cantor, a grove adds two Rangers, a cache gives 85 Bone and ruins give each keeper a relic choice. A Bone field adds 2 Bone/s to a post or 1 Bone/s to a Vault. Use [bridges](docs/gameplay/desktop-conquest-bridge.png) to channel invaders.
-4. **Train at the front.** Select a post or barracks, then [**Train**](docs/gameplay/phone-conquest-recruits.png). Knell can continue building while recruitment runs. Barracks also produce one free Guard every 24 seconds, up to three living Guards before upgrades. A rally flag sends new troops ahead. Clear it to leave them guarding the base. Automatic and rescued troops have no base salvage value.
-5. **Choose a target.** Open **Forts → Assault**. Attack a patrol camp for 55 Bone per keeper and half the faction reinforcements, or head straight to the stronghold. Send selected, nearby or all troops. Knell can join them. Keep at least one soldier or keeper inside the 12-tile ward to damage the commander. A Grave Engine deals double damage to commanders. Soul Menders heal the escort. Each commander pays every keeper 125 Bone.
+4. **Train at the front.** Select a Lantern Post, then [**Train**](docs/gameplay/phone-conquest-recruits.png). You can also choose a post from Bases. The post uses one of your current troop cards and the same Bone price as field placement. Knell stays free. A rally flag sends recruits ahead. Clear it to have them defend the post. A cut supply line pauses training. Select the reserved card to cancel and recover the full price.
+5. **Choose a target.** Open **Forts → Assault**. Attack a patrol camp for 55 Bone per keeper and half the faction reinforcements, or head straight to the stronghold. Send selected, nearby or all troops. Knell can join them. Keep at least one soldier or keeper inside the 12-tile ward to damage the commander. An active patrol camp cuts damage to its commander by 35% on Normal and 50% on Eclipse. Destroy the camp, mark the commander with a Pale Hexer, or use a Grave Engine to bypass that armor. Grave Engines also deal double damage to commanders. Soul Menders heal the escort. Each commander pays every keeper 125 Bone.
 6. **Reinforce.** Open **Bases** to find a base or warp Knell to a linked post or Heart. Travel shares a 22-second cooldown on these routes and requires an empty construction queue. Tap the Heart percentage to look home.
 
 The Standard `GC1-S-ivy` opening reaches the northwest Sun Fortress with three posts. On Grand `GC1-G-lily`, the northwest corner holds the Royal Keep. Approach across five post links from the Ridge and use the movement reward to reach the other corners. Different seeds change river orientation, bridge locations, strongholds, roads and clearings.
@@ -78,8 +80,11 @@ A blank seed rolls a fresh map. Use `GH1-S-seed` for Standard (192 × 192) or `G
 ### The hand and the War Table
 
 - Tap Bone or press **I** to open the [War Table](docs/gameplay/desktop-war-table.png). Play pauses while you compare up to three waves. Select an enemy to see the threats, directions and counters in your hand. A card's Place or Raise button opens a preview. Confirm on the field to pay.
-- Fence and Ballista stay in slots 1 and 2. The other four offer a tower, a troop, support and a wildcard. All 18 rotating blueprints share one pool, including the five former Armory picks. Using one refills only its own slot. **Pin** one card through rerolls. The first roll each wave is free. Extra rolls cost 12, 24, 36, 48 and then 60 Bone.
-- The crypt starts at 2 Bone/s. Each regular kill gives 2, elite kills give 36 and a cleared wave pays 30. Put a Tithe Vault within eight tiles of an outpost diamond for double base income. Old checkpoints convert each unspent Echo into 12 Bone once.
+- Fence and Ballista stay in slots 1 and 2. Your first three Ballistas cost 64 Bone each. Each extra one costs 12 more up to 112. Living and queued Ballistas count per keeper. Fewer towers in play means a lower price on the next order.
+- The opening hand includes a tower, troop, support card and wildcard. Survival has 18 rotating cards. Conquest also includes the Grave Engine and Soul Mender. A card is reserved while building or training. Its replacement appears on completion. Tap **Queued** or **At post** to review the order. Canceling leaves the old card in your hand.
+- In Conquest, a spent card can refill with any type. **Roll** guarantees a troop when a slot is open. Survival retains its mix on each refill. Pins and orders stay put during a roll. The first roll each wave is free. Extra rolls cost 12, 24, 36, 48 and then 60 Bone.
+- The crypt pays 2 Bone/s, rising to 3 at two stars and 5 with Royal Mint. The [income panel](docs/gameplay/phone-income.png) shows production, your limit and your reserve. Income starts capped at 7/s in Conquest and 6/s in Survival. Each captured stronghold or Survival milestone at waves 4 and 8 raises the cap by 1/s.
+- Passive income pauses at 500 Bone, including refundable orders. Kills, wave rewards and discoveries still pay. Regular kills grant 2, elites 36 and clearing a wave 30 Bone. Tithe Vault base yield doubles within eight tiles of a clearing diamond.
 - With a mouse, click to build one fence segment or drag and release to build the line. On touch, tap both ends or drag, then confirm. Use **Line** for either [corner](docs/gameplay/phone-corner.png). The preview shows price, length, conflicts and route. The shared corner costs one segment. **Repeat** keeps a permanent card selected. **Orders** pauses the match to find or refund unfinished work in the 24-job queue. Finished segments stay in place.
 - Tap an ally for upgrades and commands. Tap the portrait in its panel for the full breakdown. [Pause → Report](docs/gameplay/phone-report.png) compares actual damage, kills, damage taken, healing, shielding and income. The breakdown includes lost defenders and remains available from the results and Chronicle.
 
@@ -92,6 +97,8 @@ A blank seed rolls a fresh map. Use `GH1-S-seed` for Standard (192 × 192) or `G
 | ★★★ | Choose one of two masteries. A Dirge Organ can reload faster during songs or hit diverted enemies three times as hard. |
 | ★★★★ | Pick a temper. Many weapons can trade extra power for reach and health. Knell and economic buildings have specialist choices. |
 | ★★★★★ | After wave 4, bind a bell with at least two learned rites. Its bearer gives nearby allies a bonus within 7 tiles, doubled in reach during its song. |
+
+Four-star tempers cost 225% of the base price. Five-star bonds cost 300% with a minimum of 120 Bone. The Heart's 480 Bone bond fits within the passive reserve.
 
 An **↑** identifies a [matching card](docs/gameplay/phone-trade.png). Keep the card for another placement or trade it for 35% off one matching promotion. Savings round down to whole Bone. The **Upgrade…** button on the card preview finds the nearest match. Alternatively select a specific defender and toggle **Use card**. Only a successful discounted purchase spends the card and its pin.
 
@@ -107,7 +114,7 @@ Open [Bell Rites](docs/gameplay/desktop-rites.png) with **B** or the book button
 | Thorn | Troop and fence health, troop power, first fallen troop returns each wave | Heal allies | 20% less incoming damage |
 | Ember | Outpost income, kill bonus, longer songs and stronger Last Chime | More damage | 20% more damage, healing and shields |
 
-Tap a bell for eligible targets, the lead route and extra travel. Each enemy can be diverted once. Elites resist. Bells recharge in 47.5 seconds with a seven-second shared lockout. Songs last twelve seconds or twenty with Ember's final rite. After waves 4 and 8 choose a relic via the prompt, crypt or guide. Night Scribe grants a second pin and free roll. Bell bounty rewards diverted kills.
+Tap a bell for eligible targets, the lead route and extra travel. Each enemy can be diverted once. Elites resist. Bells recharge in 47.5 seconds with a seven-second shared lockout. Songs last twelve seconds or twenty with Ember's final rite. After waves 4 and 8 choose a relic via the prompt, crypt or guide. Night Scribe grants a second pin and free roll. Bell bounty adds 1 Bone per diverted kill. Toll Collectors share a payment of 2 Bone per diverted enemy when you ring, up to 24 per Vault.
 
 ### Read the enemy
 
@@ -164,7 +171,7 @@ Sound starts on interaction. The mixer has separate controls for the master, mus
 
 ## Reproduce the checks
 
-Run `npm.cmd run build` and `npm.cmd run fixtures` first. Generated captures, test reports and release builds stay local. See [development notes](PROGRESS.md) for the 1.4.2 checks. Browser tests use Chrome or Playwright Chromium and WebKit. Install Playwright browsers if needed with `npx.cmd playwright install chromium webkit`. Clip conversion uses FFmpeg.
+Run `npm.cmd run build` and `npm.cmd run fixtures` first. Generated captures, test reports and release builds stay local. See [development notes](PROGRESS.md) for the 1.5.0 checks. Browser tests use Chrome or Playwright Chromium and WebKit. Install Playwright browsers if needed with `npx.cmd playwright install chromium webkit`. Clip conversion uses FFmpeg.
 
 | npm script | Coverage |
 | --- | --- |
@@ -181,6 +188,8 @@ Run `npm.cmd run build` and `npm.cmd run fixtures` first. Generated captures, te
 | `test:conquest`, `test:conquest-sweep` | Four or 24 full campaigns, exact replays, recovery from a saved checkpoint and two unattended losses |
 | `test:conquest-ui`, `test:conquest-live` | Start-to-finish interactions in Chromium and WebKit, or a full Conquest run at 1× with audio in Chrome |
 | `art:conquest` | Original stronghold, landmark and troop artwork and bounds |
+| `balance` | Compare Conquest and Survival on fixed seeds with [repeatable policies](docs/balance.md) |
+| `test:economy`, `test:economy-ui` | Card reservations, refunds, limits, pricing, team ownership and desktop and touch controls |
 | `test:strategy`, `test:eclipse` | Compare Normal and Eclipse on the same layouts |
 | `test:rites`, `test:challenge` | War Table, discounts, saved pins, fifth-star selection, reports and an Eclipse replay |
 | `test:travel`, `test:bounds` | Profile rapid travel and verify moving artwork bounds |
@@ -190,7 +199,7 @@ Run `npm.cmd run build` and `npm.cmd run fixtures` first. Generated captures, te
 | `playtest`, `field`, `webkit` | Browser checks, live bell and camera, Windows WebKit touch smoke test |
 | `captures`, `clip` | Recreate the screenshots and zoom clip from a played checkpoint |
 | `test:compat` | Version 1.0 save migration, rendering fallback, held controls and refund commands |
-| `test:layout`, `test:all-layouts` | 20 layout and safe-area cases. After `fixtures` and `test:conquest`, run the full set across both modes in Chrome and WebKit, including active construction queues. |
+| `test:layout`, `test:all-layouts` | 27 layout and safe-area cases. After `fixtures` and `test:conquest`, run the full set across both modes in Chrome and WebKit, including active construction queues. |
 | `test:desktop` | Mouse placement, interrupted gestures, touch switching, desktop key labels, repair and salvage on Chrome and WebKit |
 | `test:upgrades` | Chrome and WebKit controls, cost, wall, repeat, relic, save and squad checks |
 | `test:walls` | Remote construction and refunds |

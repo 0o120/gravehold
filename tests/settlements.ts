@@ -14,7 +14,7 @@ for (const n of [192, 256]) {
   for (let id = 0; id < total; id++) {
     const seed = id === 0 ? 'ivy' : id === 1 ? 'lily' : 'off-road-' + id
     const w = frontierWorld(n, seed)
-    const m = new Match(w, 0, false, 5, 4)
+    const m = new Match(w, 0, false, undefined, 4)
     const requests: Point[] = []
     for (let slot = 0; slot < 4; slot++) {
       m.selectSeat(slot + 1)

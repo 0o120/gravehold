@@ -507,7 +507,8 @@ export const SUPPORT: Kind[] = ['vault', 'well', 'beacon', 'gatehouse']
 export const BASIC: Kind[] = ['fence', 'ballista']
 export const DRAW_POOL: Kind[] = [...TOWERS.slice(1), ...TROOPS, ...SUPPORT]
 export type Role = 'Tower' | 'Troop' | 'Support' | 'Wall' | 'Keeper' | 'Heart' | 'Dawn'
-export const EXPANSION: Kind[] = ['outpost', 'barracks', 'siege', 'mender']
+// Rule 5 saves retain their old construction catalog for deterministic replay.
+export const LEGACY_EXPANSION: Kind[] = ['outpost', 'barracks', 'siege', 'mender']
 export const isTroop = (k: Kind) => TROOPS.includes(k) || k === 'siege' || k === 'mender'
 export const role = (k: Kind): Role =>
   k === 'outpost' || k === 'barracks'

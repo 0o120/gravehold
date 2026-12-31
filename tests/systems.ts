@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Match, type Kind, type Payload, type Unit } from '../src/sim'
 import { frontierWorld } from '../src/frontier'
-import { EXPANSION } from '../src/units'
+import { LEGACY_EXPANSION } from '../src/units'
 import { generate, type Point } from '../src/map'
 import {
   MASTERY,
@@ -107,7 +107,13 @@ for (const n of [192, 256]) {
 // Exercise the full set of masteries, tempers and bonds.
 // Use an isolated rich test sandbox, then check production commands on a second real campaign.
 function owned(kind: Kind) {
-  const m = new Match(EXPANSION.includes(kind) ? frontierWorld(192, 'ivy') : w, 0, true),
+  // Exercise both historical barracks paths on their original ruleset.
+  const m = new Match(
+      LEGACY_EXPANSION.includes(kind) ? frontierWorld(192, 'ivy') : w,
+      0,
+      true,
+      kind === 'barracks' ? 5 : undefined,
+    ),
     s = m.state
   if (s.war) {
     ok(m, 'claim', m.world.sites[0])
@@ -120,7 +126,8 @@ function owned(kind: Kind) {
     for (
       let i = 0;
       i < 40 &&
-      !EXPANSION.includes(kind) &&
+      kind !== 'outpost' &&
+      kind !== 'barracks' &&
       kind !== 'fence' &&
       kind !== 'ballista' &&
       !s.choices.includes(kind);
@@ -164,7 +171,7 @@ for (const kind of Object.keys(MASTERY) as Kind[]) {
     assert.equal(s.bone, bone - fee.upgrade - next.upgrade)
     assert(u.hp > before.hp && u.hp > health)
     fail(m, 'upgrade', { id, index: 2 })
-    if (kind === 'crypt') assert.equal(incomeFrom(u), index ? 4 : 7)
+    if (kind === 'crypt') assert.equal(incomeFrom(u), index ? 3 : 5)
     if (kind === 'knell' && index === 0) {
       ok(m, 'chime', xy(m, 7, 1))
       assert.equal(s.chime, 180)

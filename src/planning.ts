@@ -3,6 +3,15 @@ import { BASIC, DEFS, role, type Kind } from './units'
 import { btn, cost, image, svg } from './icons'
 import { pinLimit, redrawCost } from './rites'
 import { interval, power, duration, reach } from './progression'
+import {
+  cardOrder,
+  canRedraw,
+  usesCardEconomy,
+  RESERVE,
+  buildPrice,
+  BALLISTA_STEP,
+  BALLISTA_MAX,
+} from './economy'
 
 const opposition = (advice: string, ...picks: Kind[]) => ({ advice, picks })
 const encounters = {
@@ -142,10 +151,28 @@ function baseDetails(m: Match, k: Kind) {
   if (d.range) parts.push(short(reach(u, s)) + ' tiles')
   if (d.attack === 'aura') parts.push('+' + power(s, u) + '%')
   else if (d.damage) {
-    const noun = k === 'well' ? ' heal' : k === 'cantor' ? ' shield' : ' damage'
+    const noun = k === 'well' || k === 'mender' ? ' heal' : k === 'cantor' ? ' shield' : ' damage'
     parts.push(power(s, u) + noun + ' / ' + short(interval(s, u) / HZ) + 's')
   }
   return parts.join(' · ')
+}
+function treasury(m: Match) {
+  const s = m.state
+  if (!usesCardEconomy(s))
+    return '<p class="fine-print">Legacy match · Original income and recruitment rules.</p>'
+  const { rate, gross, limit, heart, hearths, vaults, posts, escrow, full } = m.economy()
+  const held = s.bone + escrow
+  const bar = (value: number, max: number) =>
+    '<i><span style="width:' + Math.min(100, (100 * value) / max) + '%"></span></i>'
+  const source = (k: string, title: string, value: number) =>
+    '<div>' + image(k) + '<span>' + title + '</span><b>+' + value + '</b></div>'
+  return `<details class="tithe">
+    <summary><div><b>${full ? 'Income paused' : 'Income'}</b><strong>${rate} / ${limit} per sec</strong>${bar(rate, limit)}</div>
+    <div><b>Reserve</b><strong>${held} / ${RESERVE}</strong>${bar(held, RESERVE)}</div><span aria-hidden="true">⌄</span></summary>
+    <div class="income-sources">${source('crypt', 'Heart', heart)}${source('vault', 'Vaults', vaults)}${s.war ? source('outpost', 'Posts', posts) : ''}${source('bell2', 'Hearths', hearths)}</div>
+    <p><b>${gross} Bone/s produced · ${rate} collected.</b> ${s.war ? 'Each captured stronghold raises the income limit by 1.' : 'Clearing waves 4 and 8 raises the income limit by 1 each.'}</p>
+    <p>${escrow ? escrow + ' Bone reserved for orders. ' : ''}Passive income stops at ${RESERVE} Bone, including refundable orders. Combat rewards still pay in full.</p>
+  </details>`
 }
 export function warTable(m: Match, offset: number, focus: number) {
   const s = m.state,
@@ -183,10 +210,13 @@ export function warTable(m: Match, offset: number, focus: number) {
   const offers = cards
     .map((k, i) => {
       const d = DEFS[k],
+        reserved = cardOrder(s, k),
         held = s.council!.pinned.includes(k),
         counter = intro.picks.includes(k),
-        need = d.cost - s.bone
-      const duplicate = i >= 2 && s.units.some((t) => m.owns(t) && t.hp > 0 && t.kind === k && t.level < 5)
+        price = buildPrice(s, k),
+        need = price - s.bone
+      const duplicate =
+        i >= 2 && !reserved && s.units.some((t) => m.owns(t) && t.hp > 0 && t.kind === k && t.level < 5)
       const pin =
         i < 2
           ? '<small class="always">Always<br>ready</small>'
@@ -196,27 +226,43 @@ export function warTable(m: Match, offset: number, focus: number) {
               held ? 'Unpin ' + d.name : 'Pin ' + d.name,
               held ? 'on' : '',
             )
+      const controls = reserved
+        ? btn(
+            'takeCard' + i,
+            reserved.kind === 'build' ? 'View queued order' : 'View training',
+            'Manage the reserved card',
+            'order-link',
+          )
+        : pin +
+          btn(
+            'takeCard' + i,
+            (d.speed ? 'Raise ' : 'Place ') + cost(price),
+            'Select ' + d.name + (need > 0 ? ' · Need ' + need + ' more Bone' : ''),
+            need > 0 ? 'not-funded' : '',
+          )
       return `<article class="blueprint${counter ? ' counter' : ''}">
     <div class="blueprint-head">${image(k)}<div><h3>${d.name}</h3><small>${counter ? 'Counters ' + enemy.name : role(k)}</small></div></div>
-    <p>${d.description}${duplicate ? '<span class="discount-note"> ↑ Also worth 35% off a matching upgrade.</span>' : ''}</p>
+    <p>${d.description}${k === 'ballista' && usesCardEconomy(s) ? ' After three, each costs ' + BALLISTA_STEP + ' more, up to ' + BALLISTA_MAX + '.' : ''}${duplicate ? '<span class="discount-note"> ↑ Also worth 35% off a matching upgrade.</span>' : ''}</p>
     <p class="baseline">${baseDetails(m, k)}</p>
-    <div class="plan-actions">${pin}${btn('takeCard' + i, (d.speed ? 'Raise ' : 'Place ') + cost(d.cost), 'Select ' + d.name + (need > 0 ? ' · Need ' + need + ' more Bone' : ''), need > 0 ? 'not-funded' : '')}</div>
+    <div class="plan-actions">${controls}</div>
    </article>`
     })
     .join('')
   const fee = redrawCost(s),
-    pinned = s.council!.pinned.length
+    pinned = s.council!.pinned.length,
+    ready = canRedraw(s)
   return `<section class="modal book war-table" role="dialog" aria-label="War Table">
  <div class="book-head"><h2>War Table</h2>${cost(s.bone)}<b>+${m.incomeRate()}/s</b>${btn('pause', 'Resume', 'Return to the field', 'primary')}</div>
  <nav class="tabs">${tabs}</nav>
  <div class="book-content">
+ ${treasury(m)}
  <div class="fronts"><b>${s.eclipse ? 'Eclipse · ' : ''}${total} attackers</b><span>${wave.gates.length} gate${wave.gates.length > 1 ? 's' : ''} · ${wave.gates.map((i) => direction(m, i)).join(' / ')}</span></div>
  <div class="lineup">${lineup}</div>
  <div class="enemy-plan"><b>${enemy.name} · ${spawnHealth(key, n, s.eclipse)} HP · ${enemy.damage} damage · Range ${enemy.range}</b><p>${intro.advice}</p></div>
  <div class="blueprints">${offers}</div>
- <p class="fine-print">Stats include rites and relics. Position and active songs can change them. Pin a card to keep it through rolls. Using it frees the pin.</p>
+ <p class="fine-print">${s.war && usesCardEconomy(s) ? 'Spent cards refill with any type. Roll for a troop. Pins and pending orders stay in place.' : 'Stats include rites and relics. Position and active songs can change them. Pin a card to keep it through rolls. Using it frees the pin.'}</p>
  </div>
- <footer><div><b>${pinned} / ${pinLimit(s)} pinned</b><small>${fee > s.bone ? 'Need ' + (fee - s.bone) + ' more Bone.' : 'Roll price resets each wave.'}</small></div>
- ${btn('planRoll', svg('refresh') + (fee ? 'Roll ' + cost(fee) : 'Free roll'), 'Redraw unpinned cards', fee > s.bone ? 'not-funded' : '')}
+ <footer><div><b>${pinned} / ${pinLimit(s)} pinned</b><small>${!ready ? 'All cards pinned or in use.' : fee > s.bone ? 'Need ' + (fee - s.bone) + ' more Bone.' : 'Roll price resets each wave.'}</small></div>
+ ${btn('planRoll', svg('refresh') + (!ready ? 'Held' : fee ? 'Roll ' + cost(fee) : 'Free roll'), 'Redraw available cards', !ready || fee > s.bone ? 'not-funded' : '')}
  </footer></section>`
 }

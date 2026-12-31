@@ -45,6 +45,18 @@ try {
         errors.push(r.failure()?.errorText + ' ' + r.url().slice(0, 138))
     })
     const ev = (fn) => p.evaluate(fn)
+    // The old showcase had enough cash for three immediate purchases.
+    // Run the actual simulation between decisions until each is affordable.
+    const earn = () =>
+      ev(() => {
+        const m = game.m,
+          s = m.state,
+          until = s.tick + 3200
+        while (s.bone < m.price(m.crypt).upgrade && s.tick < until && !['won', 'lost'].includes(s.status))
+          m.step()
+        if (s.bone < m.price(m.crypt).upgrade) throw Error('No funds for next star at tick ' + s.tick)
+        game.hud()
+      })
     const choose = async (act, root = '') => {
       if (!root)
         root = (await p.locator('#desk[open]').count())
@@ -220,7 +232,9 @@ try {
       await choose('special1')
       await choose('temper')
       await capture('temper')
+      await earn()
       await choose('temper0')
+      await earn()
       await choose('bond')
       await capture('bonds')
       assert.match(await p.locator('[data-act=bond0]').innerText(), /Bound to/)
@@ -239,7 +253,7 @@ try {
       await choose('bond')
       // Rebinding charges the full price. Wait for actual income if
       // the captured battle has not earned enough for a second bond.
-      await p.waitForFunction(() => game.m.state.bone >= game.m.price(game.m.crypt).upgrade)
+      await earn()
       await choose('bond1')
       assert.equal(await ev(() => game.m.crypt.level), 5)
       await choose('pause')

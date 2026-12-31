@@ -1,4 +1,5 @@
-import { DEFS, DRAW_POOL, TOWERS, isTroop, role, type Kind, type Role } from './units'
+import { DEFS, TOWERS, isTroop, role, type Kind, type Role } from './units'
+import { cardOrder, poolFor, CURRENT_RULES, usesCardEconomy } from './economy'
 import type { Match, Unit } from './sim'
 
 type State = Match['state']
@@ -107,21 +108,23 @@ export const travelTime = (u: Unit) =>
   (u.temper === 0 && u.kind === 'gatehouse' ? 0.5 : 1)
 
 // Calls use a stream independent of marching, spawn ordering, and AI.
-// Retain a queue of unseen cards. Every fresh hand has a tower, a troop,
-// a support choice and a wildcard; no two offers have the same kind.
+// Retain a queue of unseen cards. In Conquest a spent card draws wild.
+// A full roll restores the mix and prioritizes an unreserved troop when
+// pins or incomplete orders leave only one slot to replace.
 export function deal(s: State, slot = -1, keepExisting = false) {
   const c = s.council!
   const old = s.choices.slice()
   const single = slot >= 0
   if (!single && !keepExisting) {
-    for (let i = 0; i < 4; i++) if (!c.pinned.includes(s.choices[i])) delete s.choices[i]
+    for (let i = 0; i < 4; i++)
+      if (!c.pinned.includes(s.choices[i]) && !cardOrder(s, s.choices[i])) delete s.choices[i]
   }
   function random() {
     c.seed = (Math.imul(c.seed, 1664525) + 1013904223) >>> 0
     return c.seed / 4294967296
   }
   function reshuffle() {
-    const missing = DRAW_POOL.filter((k) => !s.bag.includes(k))
+    const missing = poolFor(s).filter((k) => !s.bag.includes(k))
     for (let i = missing.length - 1; i > 0; i--) {
       const j = Math.floor(random() * (i + 1))
       ;[missing[i], missing[j]] = [missing[j], missing[i]]
@@ -139,10 +142,14 @@ export function deal(s: State, slot = -1, keepExisting = false) {
   }
   if (single) delete s.choices[slot]
   // Holes are transient and are filled before returning an authoritative state.
-  const roles: Role[] = ['Tower', 'Troop', 'Support']
+  const draft = s.war && usesCardEconomy(s)
+  const roles: Role[] =
+    draft && single ? [] : draft && old.length ? ['Troop', 'Tower', 'Support'] : ['Tower', 'Troop', 'Support']
   for (let i = 0; i < 4; i++) {
     if (s.choices[i]) continue
-    const missing = roles.find((r) => !s.choices.some((k) => role(k) === r))
+    const missing = roles.find(
+      (r) => !s.choices.some((k) => role(k) === r && (!draft || r !== 'Troop' || !cardOrder(s, k))),
+    )
     s.choices[i] = next(missing, old[i])
   }
 }
@@ -186,10 +193,11 @@ export function forgePaths(k: Kind): [PathChoice, PathChoice] {
     choice('Reach', '+25% range and +35% more base health.'),
   ]
 }
-export function promotionCost(k: Kind, level: number) {
+export function promotionCost(k: Kind, level: number, version = CURRENT_RULES) {
   const base = DEFS[k].cost || (k === 'knell' ? 90 : 160)
   if (level >= 5) return 0
-  return Math.max(level === 4 ? 120 : 1, Math.ceil((base * [0, 75, 125, 180, 240][level]) / 100))
+  const scale = version >= 6 ? [0, 75, 125, 225, 300] : [0, 75, 125, 180, 240]
+  return Math.max(level === 4 ? 120 : 1, Math.ceil((base * scale[level]) / 100))
 }
 export const refitSeconds = (u: Unit) => (DEFS[u.kind].damage ? 2 : 0)
 export const nextLabel = (level: number) => ['', 'Upgrade', 'Mastery', 'Temper', 'Bind', 'Crowned'][level]

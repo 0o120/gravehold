@@ -1,10 +1,20 @@
-# Gravehold 1.4.2 · Conquest
+# Gravehold 1.5.0 · Conquest
 
 ## Playable build
 
 Both [Conquest and Survival](README.md#play) run on desktop and mobile browsers. Conquest adds free settlement, protected survey time, team sight, supply chains, field recruitment, patrol camps and four commanders. Keepers can share one device. There is no online service. [Simulation notes](docs/conquest.md) describe authority, replay and ownership.
 
 Try `GC1-S-ivy` or `GC1-G-lily`. Choose Ridge, defend the Heart, then open **Forts → Assault → Plan next post**. The preview can be canceled without paying. Both manual placement and **Scout + build** use the same reachability and footprint checks. Each mode has its own browser checkpoint.
+
+## 1.5.0 recruitment and economy
+
+- New Conquest games have one troop hand. Bone Barracks, automatic guards and the independent recruit catalog have retired. All nine troop types can appear in the rotating slots. A post uses the keeper’s actual card. A successful roll offers a troop even when another post is training.
+- The [training panel](docs/gameplay/phone-conquest-recruits.png) shows the hand, pin state, roll cost, shortage, rally status and refunds. A reserved card opens its order. Canceling leaves the original offer in place. While placing repeated orders on compact screens the order count and Undo remain available below the header.
+- The [War Table](docs/gameplay/phone-income.png) shows production by source, rate, limit, reserve and commitments. The limit grows with progress. Prices now reward mixed defenses and matching cards. Active camps protect commanders until cleared, marked by a Hexer or hit with a Grave Engine. Ward entry is still required.
+- [Balance trials](docs/balance.md) compare different spending policies across both modes. The 24-campaign Conquest sweep checked full replays and the two undefended defeats. The Survival strategy sweep covered 96 Normal and 80 Eclipse games. The economy tests exercised 6,000 Conquest hands, escrow, interleaved refunds, team ownership, objective rewards and an actual 1.4.2 checkpoint. Saves from versions 1 to 5 keep their original rules.
+- A warp could put Knell in a sealed pocket beside a Heart because the attack field has multiple valid starting tiles. Current rules check the component connected to the roads for movement, formation destinations, arrivals and recovery. All 400 distant settlement sites had space for a defense and a legal follow-up post.
+- The 1× Conquest run captured all four strongholds in 11,149 ticks, defeated 248 enemies and finished with 261 Bone. The 1× Survival run cleared 12 waves in 18,785 ticks with 899 kills, 18 rings and 985 Bone at victory. Both Chrome runs reproduced the simulator’s final state byte for byte with zero missed ticks.
+- The production controls passed in Chrome and WebKit, including 108 layout checks and 360 map overview checks. The new economy flow covers orders, wild draws, pinning, roll prices, saving, legacy loading and Retry on desktop, portrait and landscape screens. Four rapid Ballista orders and a refund gave the same prices in the hand, preview and War Table on mouse and touch.
 
 ## 1.4.2 desktop controls
 

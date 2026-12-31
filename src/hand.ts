@@ -16,13 +16,16 @@ import {
   towerReach,
 } from './rites'
 import type { Match } from './sim'
+import { cardOrder, canRedraw, buildPrice, usesCardEconomy, BALLISTA_MAX, BALLISTA_STEP } from './economy'
 
 type State = Match['state']
 export function hand(cards: Kind[], s: State) {
   return cards
     .map((k, i) => {
       const d = DEFS[k],
+        price = buildPrice(s, k),
         pinned = s.council!.pinned.includes(k),
+        reserved = cardOrder(s, k),
         fixed = i < 2,
         family = role(k)
       const label =
@@ -30,16 +33,32 @@ export function hand(cards: Kind[], s: State) {
         ' · ' +
         family +
         ' · ' +
-        d.cost +
+        price +
         ' Bone · ' +
         d.description +
+        (k === 'ballista' && usesCardEconomy(s)
+          ? ' After three, each additional Ballista costs ' +
+            BALLISTA_STEP +
+            ' more, up to ' +
+            BALLISTA_MAX +
+            ' Bone.'
+          : '') +
         (d.range ? ' Range ' + (d.range + towerReach(s, k)) + '.' : '') +
         (fixed ? ' Always available.' : pinned ? ' Pinned.' : ' Replaced on use.')
       return btn(
         'card' + i,
-        `${pinned ? svg('pin') : fixed ? '<i class="permanent">∞</i>' : ''}${image(k)}<strong>${shortName(k)}</strong><small>${cost(d.cost)}</small>`,
-        label,
-        'card ' + family.toLowerCase() + (fixed ? ' fixed' : '') + (pinned ? ' pinned' : ''),
+        `${pinned ? svg('pin') : fixed ? '<i class="permanent">∞</i>' : ''}${image(k)}<strong>${shortName(k)}</strong><small>${reserved ? (reserved.kind === 'train' ? 'At post' : 'Queued') : cost(price)}</small>`,
+        reserved
+          ? d.name +
+              ' · ' +
+              (reserved.kind === 'train' ? 'Training at a Lantern Post' : 'In the build queue') +
+              '. Manage order.'
+          : label,
+        'card ' +
+          family.toLowerCase() +
+          (fixed ? ' fixed' : '') +
+          (pinned ? ' pinned' : '') +
+          (reserved ? ' reserved' : ''),
         String(i + 1),
       )
     })
@@ -60,21 +79,23 @@ export function handControls(m: Match, portrait: boolean) {
     roll.setAttribute('aria-keyshortcuts', globalKeys.refresh)
     roll.innerHTML = keycap(globalKeys.refresh) + svg('refresh') + '<strong>Roll</strong><small></small>'
   }
-  const key = [costNow, limit, s.council!.pinned.length].join(':')
+  const ready = canRedraw(s)
+  const key = [costNow, limit, s.council!.pinned.length, ready].join(':')
   if (roll.dataset.key !== key) {
-    roll.lastElementChild!.innerHTML = free ? 'Free' : cost(costNow)
+    roll.lastElementChild!.innerHTML = !ready ? 'Held' : free ? 'Free' : cost(costNow)
     roll.dataset.key = key
-    const hint =
-      'Reroll unpinned cards (F) · ' +
-      (free ? 'Free' : costNow + ' Bone') +
-      ' · Costs reset after each wave. Pin up to ' +
-      limit +
-      ' rotating ' +
-      (limit === 1 ? 'card.' : 'cards.')
+    const hint = !ready
+      ? 'All cards are pinned or in use'
+      : 'Reroll available cards (F) · ' +
+        (free ? 'Free' : costNow + ' Bone') +
+        ' · Costs reset after each wave. Pin up to ' +
+        limit +
+        ' rotating ' +
+        (limit === 1 ? 'card.' : 'cards.')
     roll.title = hint
     roll.setAttribute('aria-label', hint)
   }
-  roll.classList.toggle('poor', s.bone < costNow)
+  roll.classList.toggle('poor', !ready || s.bone < costNow)
   const parent = document.getElementById(portrait ? 'tools' : 'kit')!
   if (roll.parentElement !== parent) {
     if (portrait) parent.prepend(roll)
