@@ -1,0 +1,363 @@
+.modal.book {
+  width: min(820px, calc(100vw - var(--left) - var(--right) - 20px));
+  height: min(720px, calc(100dvh - var(--top) - var(--bot) - 28px));
+  overflow: hidden;
+  text-align: left;
+  position: relative;
+  gap: 12px;
+  padding: 17px;
+  background: radial-gradient(ellipse at top left, #343550, #171b2e 53%, #0d1221);
+}
+.book-head,
+.tabs,
+.entry-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.book-head h2 {
+  margin-right: auto;
+  font-size: 27px;
+}
+.book .tabs button {
+  flex: 1;
+  padding: 5px;
+  min-width: 44px;
+}
+.book-content {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ab9d90 #15172d;
+  padding: 3px 8px 8px 3px;
+}
+.book-content p {
+  margin: 3px 0;
+  line-height: 1.24;
+  font-size: 17px;
+}
+.book .book-note {
+  color: #c5c6de;
+  margin: 4px auto 16px;
+}
+.book-content h3 {
+  font: 700 17px/1.22 var(--display);
+  color: var(--gold);
+  margin: 0;
+}
+.book-content b,
+.book-content .line {
+  color: var(--mint);
+}
+.guides section,
+.entry {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid #69688360;
+}
+.entries {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 24px;
+  align-items: start;
+}
+.entry {
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 10px;
+}
+.entry figure {
+  margin: 0;
+  min-width: 0;
+  aspect-ratio: 1;
+  background: radial-gradient(#454366, #141729);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.entry img,
+.guides img,
+.guides .icon {
+  width: 100%;
+  height: auto;
+}
+.guides .icon {
+  width: 48px;
+  margin: auto;
+}
+.entry-title {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.entry summary {
+  display: list-item;
+  cursor: pointer;
+  min-height: 44px;
+  line-height: 44px;
+  color: var(--sun);
+  font-size: 16px;
+  font-weight: 700;
+}
+.entry .line {
+  font-size: 15px;
+}
+.relic-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 13px;
+  padding: 3px;
+}
+.relic {
+  display: grid;
+  grid-template-columns: 51px 1fr;
+  align-items: start;
+  gap: 12px;
+  text-align: left;
+  font-size: 17px;
+  padding: 14px 12px;
+  min-height: 124px;
+  border: 1px solid #6c6c82;
+  border-radius: 10px;
+}
+.relic .icon {
+  width: 51px;
+  height: 51px;
+}
+.relic b {
+  font: 700 16px var(--display);
+  color: var(--gold);
+  display: block;
+  margin-bottom: 6px;
+}
+.relic span span {
+  color: #f6edf1;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.relic small {
+  color: var(--mint);
+  margin-top: 8px;
+}
+.relic.on small {
+  color: var(--gold);
+}
+.relic.locked {
+  opacity: 0.68;
+}
+.relic.bound {
+  background: #1c414250;
+  border-color: #54837d;
+}
+.book .bind {
+  display: flex;
+  margin: 0 auto 2px;
+  flex-shrink: 0;
+  min-width: 190px;
+}
+#ui .plate button[data-act='crypt'].pending {
+  color: var(--gold);
+  background: #71532a66;
+}
+#ui .plate button[data-act='crypt'].pending::after {
+  content: '✦';
+  position: absolute;
+  right: 0;
+  top: -5px;
+  color: var(--gold);
+  font-size: 20px;
+}
+#context .targeting {
+  justify-content: flex-end;
+  align-items: center;
+}
+.targeting .rule {
+  flex: 1 0 auto;
+  color: #c9cadf;
+}
+#context .targeting button {
+  flex: 0 1 auto;
+}
+@media (max-width: 730px) {
+  .modal.book {
+    padding: 9px;
+    gap: 8px;
+  }
+  .book-head {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .book-head h2 {
+    font-size: 20px;
+  }
+  .book-head button {
+    font-size: 15px;
+    padding-inline: 8px;
+  }
+  .tabs {
+    gap: 4px;
+  }
+  .book .tabs button {
+    font-size: 14px;
+    padding: 2px;
+  }
+  .entries,
+  .relic-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .entry,
+  .guides section {
+    grid-template-columns: 55px 1fr;
+    gap: 9px;
+  }
+  .book-content p {
+    font-size: 16px;
+  }
+  .book-content .line {
+    font-size: 14px;
+  }
+  .relic {
+    min-height: 97px;
+    padding: 9px;
+  }
+  .book-content {
+    padding: 2px 4px 8px 2px;
+  }
+  #context .targeting {
+    gap: 5px;
+    justify-content: space-between;
+  }
+  #context .targeting button {
+    flex: 1;
+    padding-inline: 4px;
+  }
+  .targeting .rule {
+    flex: none;
+    font-size: 14px;
+  }
+}
+@media (max-width: 375px) {
+  .book-head h2 {
+    font-size: 16px;
+  }
+  .book-head button {
+    font-size: 14px;
+    padding-inline: 5px;
+  }
+  .book .tabs button {
+    font-size: 13px;
+  }
+}
+@media (max-height: 540px) {
+  .modal.book {
+    height: calc(100dvh - var(--top) - var(--bot) - 16px);
+    padding: 8px;
+    gap: 7px;
+  }
+  .book-head h2 {
+    font-size: 20px;
+  }
+  .book .tabs button {
+    font-size: 14px;
+  }
+  .book-content .relic-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  .relic {
+    min-height: 90px;
+    padding: 7px;
+    grid-template-columns: 28px 1fr;
+    gap: 7px;
+    font-size: 15px;
+  }
+  .relic .icon {
+    width: 28px;
+    height: 28px;
+  }
+  .relic b {
+    font-size: 14px;
+  }
+  #context .targeting button {
+    min-width: 70px;
+  }
+}
+
+#jobs {
+  display: flex;
+  gap: 6px;
+}
+#jobs [data-act='undo'] {
+  font-size: 23px;
+  line-height: 1;
+  color: var(--gold);
+  padding: 3px 8px;
+}
+#jobs [data-act='queue'] {
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+.worklist .book-head small {
+  margin-right: 8px;
+  white-space: nowrap;
+}
+.modal.book.worklist {
+  width: min(470px, calc(100vw - var(--left) - var(--right) - 20px));
+  height: auto;
+  max-height: calc(100dvh - var(--top) - var(--bot) - 26px);
+}
+.worklist .book-content {
+  flex: 1 1 auto;
+}
+.work {
+  display: grid;
+  grid-template-columns: 46px 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid #a19cad50;
+  padding: 9px 3px;
+}
+.work img {
+  height: 44px;
+  width: 44px;
+}
+.work b {
+  color: var(--sun);
+  display: block;
+}
+.work small {
+  font-weight: 500;
+  margin-top: 4px;
+}
+.worklist button.danger {
+  background: #6b3344;
+  border-color: #d38675;
+}
+@media (max-width: 435px) {
+  .work {
+    grid-template-columns: 1fr auto auto;
+  }
+  .work img {
+    display: none;
+  }
+  .work button {
+    font-size: 15px;
+    padding-inline: 6px;
+  }
+  .work b {
+    font-size: 16px;
+  }
+}
+@media (max-height: 540px) and (max-width: 820px) {
+  #jobs {
+    bottom: calc(var(--bot) + 75px);
+    left: calc(var(--left) + 68px);
+  }
+}
+@media (max-height: 540px) and (max-width: 690px) {
+  #jobs {
+    bottom: calc(var(--bot) + 68px);
+  }
+}

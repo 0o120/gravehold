@@ -1,0 +1,162 @@
+# Gravehold · The Three Bells
+
+**1.3 · Bell Rites** is a single-player 2.5D cemetery defense game. Lead Knell, raise the dead and keep the Heart Crypt standing for twelve waves.
+
+**[Play Gravehold in your browser](https://0o120.github.io/gravehold/)** · [Download the offline ZIP](https://0o120.github.io/gravehold/downloads/Gravehold-Portable.zip) · [Controls](#controls)
+
+[![Knell defending the Heart Crypt during wave eight](docs/gameplay/desktop-combat.png)](https://0o120.github.io/gravehold/)
+
+## Play
+
+[Launch the game](https://0o120.github.io/gravehold/) on desktop or mobile. For offline play, extract the [portable ZIP](https://0o120.github.io/gravehold/downloads/Gravehold-Portable.zip) and open `Gravehold.html`. Keep the audio folder beside it. Each browser, path and server origin can have its own saves. Use the local server if your browser restricts storage for local files.
+
+For development, use the following commands with Node 24 and npm. Skip the clean install on a working installation.
+
+```powershell
+git clone https://github.com/0o120/gravehold.git
+Set-Location gravehold
+npm.cmd ci
+npm.cmd run dev
+```
+
+Use the local address Vite prints, normally http://localhost:5173/. To serve the production version, run `npm.cmd run build`, then `npm.cmd run preview` and open http://localhost:4173/.
+
+**Phone on a trusted network.** Connect both devices to the same private LAN. Run `npm.cmd run build`, then `npm.cmd run lan`. On the phone, open the Network address printed by Vite. If Windows asks about network access, allow private networks only. Stop the server with Ctrl+C. The phone keeps its own progress.
+
+## Publishing
+
+[GitHub Pages](https://0o120.github.io/gravehold/) serves the production game. The [publishing workflow](.github/workflows/pages.yml) tests each push to `main`, builds for the site's base path and uploads the game and portable ZIP. To publish the same revision again, use **Actions → Publish Gravehold → Run workflow**.
+
+For a local offline build, run `npm.cmd run standalone`. Open `release/Gravehold.html` and keep its companion audio folder for media-element playback. The bundled libraries and fonts have [third-party notices](public/third-party-licenses.txt).
+
+## Start a defense
+
+Try **Normal**, the guided opening, and **GH1-S-ivy**. Choose Haven or Hollow, then claim one. The lesson holds the first wave and pauses passive income. Tap open ground to move Knell. Place a Rib Ballista beside the dashed approach. Practice ringing a bell. Keep a route open for invaders. Knell travels to queued jobs and reforms nine seconds after falling.
+
+A blank seed rolls a fresh map. Use `GH1-S-seed` for Standard (192 × 192) or `GH1-G-seed` for Grand (256 × 256). Tap the code in scouting or Pause to copy it. On plain LAN HTTP, you may need to type it manually.
+
+### The hand and the War Table
+
+- Tap Bone or press **I** to open the [War Table](docs/gameplay/desktop-war-table.png). Play pauses while you compare up to three waves. Select an enemy to see the threats, directions and counters in your hand. A card's Place or Raise button opens a preview. Confirm on the field to pay.
+- Fence and Ballista stay in slots 1 and 2. The other four offer a tower, a troop, support and a wildcard. All 18 rotating blueprints share one pool, including the five former Armory picks. Using one refills only its own slot. **Pin** one card through rerolls. The first roll each wave is free. Extra rolls cost 12, 24, 36, 48 and then 60 Bone.
+- The crypt starts at 2 Bone/s. Each regular kill gives 2, elite kills give 36 and a cleared wave pays 30. Put a Tithe Vault within eight tiles of an outpost diamond for double base income. Old checkpoints convert each unspent Echo into 12 Bone once.
+- Drag a fence or tap both ends. Tap **Line** for either [corner](docs/gameplay/phone-corner.png). The price, length, conflict and route appear before confirmation. The shared corner costs one segment. **Repeat** keeps a permanent card selected. **Orders** pauses the match to find or refund unfinished work in the 24-job queue. Finished segments stay in place.
+- Tap an ally for upgrades and commands. Tap the portrait in its panel for the full breakdown. [Pause → Report](docs/gameplay/phone-report.png) compares actual damage, kills, damage taken, healing, shielding and income. The breakdown includes lost defenders and remains available from the results and Chronicle.
+
+### Five-star upgrades
+
+| Level | Decision |
+| --- | --- |
+| ★ | Build a defender. Another copy creates a separate firing position. |
+| ★★ | Improve health and the main ability. Green numbers preview changes. |
+| ★★★ | Choose one of two masteries. A Dirge Organ can reload faster during songs or hit diverted enemies three times as hard. |
+| ★★★★ | Pick a temper. Many weapons can trade extra power for reach and health. Knell and economic buildings have specialist choices. |
+| ★★★★★ | After wave 4, bind a bell with at least two learned rites. Its bearer gives nearby allies a bonus within 7 tiles, doubled in reach during its song. |
+
+An **↑** identifies a [matching card](docs/gameplay/phone-trade.png). Keep the card for another placement or trade it for 35% off one matching promotion. Savings round down to whole Bone. The **Upgrade…** button on the card preview finds the nearest match. Alternatively select a specific defender and toggle **Use card**. Only a successful discounted purchase spends the card and its pin.
+
+Mastery and temper choices are permanent. Unbinding frees the bell and returns its owner to four stars without a refund. Salvage recovers 55% of the purchase price and retained upgrade spending, rounded down. Weapon upgrades are instant between waves and interrupt combat for two seconds during a wave. Unavailable purchases list the shortfall. You can compare branches before you can afford them.
+
+### Bell Rites and relics
+
+Open [Bell Rites](docs/gameplay/desktop-rites.png) with **B** or the book button. You start with two slots. Gain one after waves 2, 4, 6 and 8 for six total. The three ranks in each branch cost 75, 145 and 235 Bone. A 2 / 2 / 2 split opens [three possible bonds](docs/gameplay/phone-bonds.png). A 3 / 3 / 0 split grants two final rites and two possible bonds. One ally can bear each bell.
+
+| Bell | Rites in order | Song | Bearer aura |
+| --- | --- | --- | --- |
+| Moon | Building reach, damage to diverted enemies, faster tower reloads | Faster attacks | 15% shorter attack intervals |
+| Thorn | Troop and fence health, troop power, first fallen troop returns each wave | Heal allies | 20% less incoming damage |
+| Ember | Outpost income, kill bonus, longer songs and stronger Last Chime | More damage | 20% more damage, healing and shields |
+
+Tap a bell for eligible targets, the lead route and extra travel. Each enemy can be diverted once. Elites resist. Bells recharge in 47.5 seconds with a seven-second shared lockout. Songs last twelve seconds or twenty with Ember's final rite. After waves 4 and 8 choose a relic via the prompt, crypt or guide. Night Scribe grants a second pin and free roll. Bell bounty rewards diverted kills.
+
+### Read the enemy
+
+Sun Bulwarks stop piercing bolts. Mark them with a Pale Hexer or switch weapons. For groups, try a Cinder Pyre, Dirge Organ or Veil Reaper. The Soul Lens builds power against a single target. Raven Roosts finish wounded enemies. Move a Dusk Rider five tiles to charge its next strike. Build a Waystone to warp Knell between jobs, then select the Heart Crypt to warp home. All routes share a cooldown.
+
+Choose Eclipse from the title difficulty button for a harder run. Enemy health rises from 20% extra to 64% extra. [Dawn Heralds](docs/gameplay/desktop-eclipse.png) arrive from wave 3. Their banners cut damage to nearby ordinary troops by 40%. Use **Banner** targeting, mark the Herald or divert it with a bell. Marked and diverted soldiers lose their own protection. The same map code works in either mode. Retry and Continue keep the chosen difficulty.
+
+### Expansion openings
+
+Use site A and skip the lesson to start income. The first two openings below held wave one with full crypt health in simulation. Place a Vault five tiles east of the diamond, then a Ballista 3½ east and 3½ north. Draw a Mortar when needed and place it 4½ west and 1½ south. Learn Moon's first rite before contact.
+
+| Map code | Forward courtyard |
+| --- | --- |
+| `GH1-S-ivy` | About 10 tiles west and 23 north of Haven at (79.5, 50.5). The Vault is in hand. |
+| `GH1-G-violet` | About 2 tiles west and 25 south of Haven at (148.5, 176.5). Roll twice for the Vault and Mortar. |
+| `GH1-G-lily` | The expansion in the combat captures is centered near (176.5, 113.5), with a Waystone, Vault, Ballista and Lantern. |
+
+### Controls
+
+| Action | Desktop | Phone or tablet |
+| --- | --- | --- |
+| Select and order | Click to inspect, right-click ground or enemy to order. Drag a box for troops. | Tap unit, ground or enemy. Tap again to cycle allies. Use Squad for group orders. |
+| Travel | WASD or middle drag. Click or drag minimap. | Drag ground. Open the minimap with the grid button. Drag with two fingers while targeting. |
+| Zoom | Wheel over a point or +/− | Pinch or +/− |
+| Whole map and return | M or Map | Map. Tap open ground in overview to dive. |
+| Knell | Space or portrait | Portrait or off-screen portrait |
+| Construct | 1–6, click a spot, Build or Enter | Card, tap or drag a ghost, Build or Cancel |
+| War Table | I | Tap Bone or Plan |
+| Reroll | F | Roll or the circular arrow |
+| Bell Rites | B | Rites |
+| Promote | U on a selected ally | Inspect and tap its purchase or path |
+| Fence shape | C | Line or Turn |
+| Keep building | R or Repeat | Repeat |
+| Orders | J or Orders | Orders while work is queued |
+| Fence line | Drag or click both ends, then confirm | Drag or tap both ends, then confirm |
+| Ability | Key icon, click to aim, Strike | Key icon, tap to aim, Strike |
+| Pause or cancel | P or Escape | Pause or Cancel |
+| Sound | V to mute, Pause → Sound for levels | Speaker or Pause → Sound |
+| Revisit or watch | Chronicle on title screen | Chronicle on title screen |
+
+The wave panel toggles route information. Start a wave early or use 1×/2×. Solo play slows during bell and Chime targeting. Saves include the command log, RNG, orders and in-flight effects. Checkpoints are written at boundaries, every 15 game seconds and on interruption. Continue opens paused. Claiming another site replaces the current run.
+
+Sound starts on interaction. The mixer has separate controls for the master, music, effects and ambience. The Chronicle stores eight recent results and a read-only replay of the last 40–45 seconds of the latest completion, or a shorter segment after loading. Replay supports scrubbing, camera movement and speed changes.
+
+## Reproduce the checks
+
+Run `npm.cmd run build` and `npm.cmd run fixtures` first. Generated captures, test reports and release builds stay local. See [development notes](PROGRESS.md) for the results of the 1.3 checks. Browser checks use Chrome or Playwright Chromium. Install Playwright browsers if needed with `npx.cmd playwright install chromium webkit`. Clip conversion uses FFmpeg.
+
+| npm script | Coverage |
+| --- | --- |
+| `typecheck`, `build`, `test` | TypeScript, Vite, camera, deterministic simulation, construction, economy, commands, stress and outcomes |
+| `maps` | 1,000-seed sweep and one-gate congestion |
+| `test:strategy`, `test:eclipse` | Compare Normal and Eclipse on the same layouts |
+| `test:rites`, `test:challenge` | War Table, discounts, saved pins, fifth-star selection, reports and an Eclipse replay |
+| `test:travel`, `test:bounds` | Profile rapid travel and verify moving artwork bounds |
+| `soak` | Headless wins and defeats with per-wave measurements |
+| `art` | Atlas bounds and illustrated roster |
+| `fixtures` | Generate replay-checked wave 8 and end-state saves |
+| `playtest`, `field`, `webkit` | Browser checks, live bell and camera, Windows WebKit touch smoke test |
+| `captures`, `clip` | Recreate the screenshots and zoom clip from a played checkpoint |
+| `test:compat` | Version 1.0 save migration, rendering fallback, held controls and refund commands |
+| `test:layout` | 15 layout and safe-area cases |
+| `test:upgrades` | Chrome and WebKit controls, cost, wall, repeat, relic, save and squad checks |
+| `test:walls` | Remote construction and refunds |
+| `test:campaign`, `test:live` | Recreate a complete solo command log, then run in Chrome at 1× for about 15 minutes |
+| `test:cache`, `test:startup` | Full-campaign sprite retention and cold startup |
+| `animation` | Record fixed-timestep browser samples with FFmpeg, three frames per simulation tick |
+| `test:contrast` | Chrome and WebKit prices, shortfalls, contrast and button geometry |
+| `test:sound` | Chrome mixer output and WebKit media playback |
+| `test:review` | Replay seeking and record integrity in Chrome and Windows WebKit |
+| `standalone`, `test:offline` | Build the portable HTML and verify the offline launch, music, placement and save reload |
+| `strategy:clip`, `sound:clip` | Capture the upgrade walkthrough and normal-speed gameplay with the game’s own mixed audio |
+| `stress` | Ten production stress cases and raw measurements |
+
+For an interactive stress session, append `?stress=2500&crowd` to the game URL. Use 250, 1000 or 2500. Omit `&crowd` for distributed spawning, add `&detail` to force individual units or `&low` for low power. This opt-in fixture replenishes losses, keeps defenders alive and disables campaign saves. Debug shows blocked terrain in red, no-build buffers in amber, tower land in green, route lines and bell influence.
+
+## Music and effects
+
+The original instrumental score, sound effects and night ambience were made with Sound for this game. *Haven at Dusk* accompanies scouting and preparation. *The Dawn Host* and *Procession of Ash* alternate across the invasion. *The Golden Standard* accompanies waves 4, 8 and 12. *The Heart Endures* and *The Last Toll* play on victory and defeat.
+
+The game loads only local runtime audio. A Web Audio mixer crossfades scores, limits simultaneous effects, pans combat relative to the camera and lowers music for important warnings. The normal limit is 18 effects, 13 on touch devices and 9 on low power. The fallback for browsers without Web Audio uses a smaller seven-voice pool and independent MP3 files. The `sound:clip` script records the game bus directly, with short fades at the ends.
+
+The release files in `public/audio` and `src/sound-bank.json` are sufficient to build and play. `scripts/master_audio.py` is the optional authoring process for the local original takes, including loop editing, gain normalization and export. The original recordings and private working files are excluded from the dev server and release. FFmpeg, NumPy and SciPy are needed only if remastering from the original takes.
+
+## Engineering
+
+- `src/map.ts` owns the generator, footprints, reachability, legal placement and shared reverse fields. Grand troops march at 1.25× the Standard enemy speed to compensate for distance. The base map, footprints and gameplay never depend on the viewport.
+- `src/sim.ts` runs at 20 Hz without browser dependencies. `Match.command` wraps the local authoritative `apply` boundary with tick, player ID, sequence, action and payload. Stable IDs, owner/team fields and seeded RNG support `save/load` and `history/replay`. A future server could own this runner and broadcast state and events. A separate seeded stream feeds card draws. `src/ledger.ts` attributes damage and support by stable ID, including shots from lost units. No networking, accounts or lobby is present.
+- Add a tower by extending `Kind` and `DEFS` in `src/units.ts`, then `TOWERS` in the same file. Define its two masteries in `src/progression.ts` and check the temper in `src/rites.ts`. Update the counters in `src/planning.ts` and apply effects in the runner. Reuse the bolt, arc or lob attack, define dimensions and a drawing in `src/art.ts`, then add placement and combat tests. Run `node tests/bounds.mjs --write` after changing moving artwork. `WAVES` defines enemy mixes. `src/renderer.ts` consumes simulation events. `src/camera.ts`, `input.ts` and `main.ts` own local presentation, gestures and checkpoints.
+- PixiJS 8.24.0 uses WebGL, pooled sprites, directional frame sheets, depth rows and two terrain caches capped at 32 full and 96 district chunks (56 MiB RGBA payload together). A screen canvas draws warnings and effects. See the [PixiJS release](https://github.com/pixijs/pixijs/releases/tag/v8.24.0), [performance guide](https://pixijs.com/8.x/guides/production/performance-tips/) and [reverse flow fields](https://www.redblobgames.com/pathfinding/tower-defense/).
+- `src/animation.ts` samples 24 movement, idle and attack poses for each character. `src/atlas.worker.ts` prepares sprite sheets on demand. `src/terrain.worker.ts` receives static terrain layers and paints tiles while the camera moves. Both use OffscreenCanvas where available. There is a synchronous fallback. Sprite sheet budgets are 90 MiB for desktop, 54 MiB for compact views and 34 MiB on low. Visible clips can temporarily exceed these targets.
+- Original in-game art is drawn in code and packed into transparent textures locally. The [title painting](public/title.png) used built-in imagegen with this [prompt](reports/title-prompt.md). The [screenshots](docs/gameplay/) are real browser output. Tests use desktop browsers and emulated touch viewports. Physical iOS/Android performance, safe areas and browser bars still need device checks.

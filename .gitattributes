@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.png binary
+*.mp3 binary
+tests/legacy*.json -text

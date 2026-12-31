@@ -1,0 +1,34 @@
+node_modules/
+dist/
+.vite/
+*.log
+*.tsbuildinfo
+reports/recording.webm
+
+# Local QA build and verified scratch archive
+.next-build/
+reports/revision/development-checks.zip
+
+# Private audio working files and local QA renders
+.sound-originals/
+reports/audio/*.wav
+reports/audio/*.webm
+reports/audio/*.raw
+
+# Keep unpublished material, recordings, and local runs out of source control.
+.env
+.env.*
+*.pem
+*.key
+*.dat
+.npmrc
+*.local
+__pycache__/
+.DS_Store
+Thumbs.db
+release/*
+!release/Readme.txt
+reports/*
+!reports/title-prompt.md
+captures/
+.pages-preview/

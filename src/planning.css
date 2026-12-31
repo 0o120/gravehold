@@ -1,0 +1,325 @@
+.modal.book.war-table {
+  width: min(850px, calc(100vw - var(--left) - var(--right) - 16px));
+  height: min(835px, calc(100dvh - var(--top) - var(--bot) - 16px));
+  gap: 8px;
+}
+.war-table .book-head b {
+  color: var(--mint);
+  font-size: 15px;
+  margin-right: 8px;
+}
+.war-table .book-head .cost {
+  font-weight: 700;
+}
+.war-table .tabs {
+  display: flex;
+  gap: 7px;
+}
+.war-table .book-content {
+  flex: 1;
+  min-height: 0;
+  padding: 3px 7px 10px 4px;
+}
+.war-table .fronts,
+.war-table footer,
+.plan-actions,
+.blueprint-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.war-table .fronts,
+.war-table footer {
+  justify-content: space-between;
+}
+.war-table .fronts {
+  padding: 4px 0 7px;
+  font-size: 16px;
+  color: #e0dbee;
+}
+.lineup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lineup button {
+  flex: 1;
+  padding: 3px 6px;
+  font-size: 16px;
+  gap: 3px;
+  white-space: nowrap;
+  min-width: fit-content;
+}
+.lineup img {
+  width: 32px;
+  height: 32px;
+}
+.lineup button b {
+  font-size: 15px;
+}
+.war-table .enemy-plan {
+  padding: 8px 10px;
+  background: #10132696;
+  border-left: 3px solid #cf8a77;
+  border-radius: 4px;
+  margin: 9px 0;
+}
+.war-table .enemy-plan b {
+  color: #ffc59e;
+  font-size: 16px;
+}
+.war-table .enemy-plan p {
+  margin-bottom: 0;
+  font-size: 16px;
+}
+.blueprints {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.blueprint {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  background: linear-gradient(147deg, #343651, #1b1d34 71%);
+  border: 1px solid #68647c;
+  border-radius: 9px;
+}
+.blueprint.counter {
+  background: linear-gradient(145deg, #234151, #182338 82%);
+  border-color: #6ec7b5;
+}
+.war-table .blueprint h3 {
+  font: 700 18px/1.07 'Alegreya Sans';
+  color: var(--sun);
+  margin: 0 0 3px;
+}
+.blueprint-head img {
+  width: 48px;
+  height: 48px;
+  flex: none;
+}
+.blueprint-head small {
+  font-size: 14px;
+  color: #cec8ec;
+}
+.counter .blueprint-head small {
+  color: var(--mint);
+}
+.war-table .blueprint p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.12;
+}
+.war-table .blueprint .baseline {
+  font-size: 14px;
+  color: #c3cde4;
+  margin-top: auto;
+}
+.plan-actions {
+  margin-top: 3px;
+}
+.plan-actions .pin {
+  width: 19px;
+  height: 19px;
+}
+.plan-actions button {
+  padding: 5px;
+  font-size: 16px;
+}
+.plan-actions button:last-child {
+  flex: 1;
+  color: var(--sun);
+  border-color: #b09173;
+}
+.plan-actions .always {
+  color: #d2cceb;
+  padding: 0 10px;
+  text-align: center;
+}
+.war-table button.not-funded,
+.war-table .not-funded .cost {
+  color: #ffceb8;
+  background: #251f34;
+  border-color: #968194;
+  filter: none;
+}
+.war-table .fine-print {
+  font-size: 15px;
+  margin-top: 9px;
+  color: #cce1ee;
+}
+.war-table footer {
+  padding: 7px 4px 0;
+  border-top: 1px solid #696781;
+}
+.war-table footer b {
+  color: var(--mint);
+}
+.war-table footer .refresh {
+  height: 22px;
+  width: 22px;
+}
+.war-table footer small {
+  font-weight: 500;
+  font-size: 15px;
+  margin-top: 2px;
+}
+.purse button[data-act='plan'] {
+  color: var(--sun);
+}
+#intel .strip small {
+  font: 500 15px/1.1 'Alegreya Sans';
+  color: #ffcf96;
+  margin-top: 3px;
+}
+#intel .strip:has([data-act='plan']) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+}
+#intel .strip:has([data-act='plan']) button {
+  padding-inline: 9px;
+  font-size: 16px;
+}
+@media (max-width: 760px) {
+  .blueprints {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .modal.book.war-table {
+    padding: 9px;
+    gap: 7px;
+  }
+  .war-table .book-head {
+    gap: 5px;
+  }
+  .war-table .book-head h2 {
+    font-size: 21px;
+  }
+  .war-table .book-head b {
+    margin-right: 2px;
+  }
+  .war-table .tabs {
+    gap: 4px;
+  }
+  .war-table .tabs button {
+    font-size: 16px;
+  }
+  .war-table .lineup button {
+    font-size: 15px;
+    padding: 3px 5px;
+  }
+}
+@media (max-width: 500px) {
+  .blueprints {
+    grid-template-columns: 1fr;
+  }
+  .war-table .book-head h2 {
+    font-size: 18px;
+  }
+  .war-table .book-head button {
+    padding-inline: 7px;
+  }
+  .war-table .book-head .cost {
+    font-size: 16px;
+  }
+  .war-table .book-head b {
+    font-size: 14px;
+  }
+  .war-table .enemy-plan p {
+    font-size: 15px;
+  }
+  .war-table .lineup img {
+    width: 28px;
+    height: 28px;
+  }
+  .war-table .lineup button {
+    min-width: 30%;
+    font-size: 14px;
+    gap: 2px;
+  }
+  .lineup button b {
+    font-size: 14px;
+  }
+  .war-table .fronts {
+    font-size: 15px;
+  }
+  .war-table footer small {
+    font-size: 14px;
+  }
+  .war-table footer button {
+    font-size: 16px;
+    padding-inline: 7px;
+    white-space: nowrap;
+  }
+  #intel .strip:has([data-act='plan']) {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    padding: 5px 6px;
+    gap: 5px;
+  }
+  #intel .strip:has([data-act='plan']) button {
+    font-size: 15px;
+  }
+  #intel .strip:has([data-act='plan']) span {
+    grid-row: span 2;
+    font-size: 14px;
+  }
+  #intel .strip:has([data-act='plan']) small {
+    font-size: 14px;
+  }
+}
+@media (max-height: 540px) {
+  .modal.book.war-table {
+    padding: 7px 10px;
+    gap: 5px;
+    height: calc(100dvh - var(--top) - var(--bot) - 10px);
+  }
+  .war-table .book-head h2 {
+    font-size: 19px;
+  }
+  .war-table footer {
+    padding-top: 4px;
+  }
+  #intel .strip:has([data-act='plan']) button {
+    font-size: 14px;
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 354px) {
+  .war-table .book-head b {
+    display: none;
+  }
+  .war-table .tabs button {
+    font-size: 14px;
+  }
+  .war-table .lineup button {
+    min-width: 44%;
+  }
+}
+#wave i {
+  color: #c1bcd3;
+  font: 700 13px/1 'Alegreya Sans';
+  white-space: nowrap;
+}
+@media (max-height: 540px) and (max-width: 700px) {
+  #wave i {
+    display: none;
+  }
+}
+@media (max-width: 500px) {
+  #intel .strip:has([data-act='plan']):not(:has(small)) {
+    display: flex;
+    align-items: center;
+  }
+  #intel .strip:has([data-act='plan']):not(:has(small)) > span {
+    padding-inline: 4px;
+  }
+  #intel .strip:has([data-act='plan']):not(:has(small)) button {
+    flex: none;
+  }
+}
+
+.discount-note {
+  color: #98efd2;
+}

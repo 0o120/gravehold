@@ -1,0 +1,1168 @@
+/* The same hand is usable with pointer, number keys, and a thumb. */
+#kit .card {
+  --trim: #c5acd8;
+  isolation: isolate;
+  overflow: hidden;
+  gap: 0;
+  justify-content: flex-end;
+  line-height: 1;
+}
+#kit .card.tower {
+  --trim: #faaf78;
+}
+#kit .card.troop {
+  --trim: #beb1ff;
+}
+#kit .card.support {
+  --trim: #67e9c7;
+}
+#kit .card.fixed {
+  --trim: #bac0d2;
+}
+#kit .card:before {
+  content: '';
+  position: absolute;
+  inset: 0 10% auto;
+  height: 2px;
+  background: var(--trim);
+  border-radius: 2px;
+}
+#kit .card:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse at 50% 40%, var(--trim), transparent 72%);
+  opacity: 0.16;
+}
+#kit .card.on {
+  border: 2px solid var(--gold);
+  background: linear-gradient(#715045, #362534);
+}
+#kit .card.pinned:not(.on) {
+  border-color: var(--mint);
+}
+#kit .card .pin,
+#kit .permanent {
+  position: absolute;
+  right: 3px;
+  top: 1px;
+  width: 17px;
+  height: 17px;
+  font: 700 17px/1 Georgia;
+  color: #e2ddea;
+}
+#kit .card strong {
+  font-size: 14px;
+  color: var(--trim);
+  margin: 0 auto 2px;
+  white-space: nowrap;
+}
+#kit .card kbd {
+  left: 5px;
+  font-size: 12px;
+}
+#kit .card small {
+  line-height: 1;
+}
+#roll {
+  padding: 3px;
+  gap: 2px;
+  flex-direction: column;
+  min-width: 49px;
+  align-self: stretch;
+  color: var(--mint);
+  border-color: #719d9f;
+}
+#roll strong {
+  font-size: 14px;
+}
+#roll small {
+  color: var(--sun);
+  font-size: 14px;
+}
+#roll small:has(.cost) {
+  display: flex;
+}
+#roll .refresh {
+  width: 24px;
+  height: 24px;
+}
+#tools button[data-act='rites'] b {
+  position: absolute;
+  right: 0;
+  top: 0;
+  background: #474357;
+  border: 1px solid #9b9bb8;
+  border-radius: 50%;
+  color: white;
+  min-width: 18px;
+  padding: 1px;
+  font: 700 14px/1 'Alegreya Sans';
+  box-shadow: 0 0 0 1px #171827;
+}
+#tools button[data-act='rites'].learnable b {
+  background: var(--gold);
+  color: #271522;
+  text-shadow: none;
+  border-color: #fff3c5;
+}
+#tools button[data-act='rites'].learnable {
+  border-color: var(--gold);
+}
+#context .type-tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  padding: 2px 5px;
+  margin-right: 5px;
+  color: #a9ffea;
+  border-radius: 4px;
+  background: #163c46;
+  border: 1px solid #486a79;
+}
+#context button[data-act='pin'] {
+  padding-inline: 7px;
+}
+#context button[data-act='pin'] .icon {
+  height: 18px;
+  width: 18px;
+}
+#context .profile-link {
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  flex: none;
+}
+#context .profile-link:after {
+  content: 'i';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  border-radius: 50%;
+  background: #181f36;
+  color: #ffe4a4;
+  font: 700 12px Georgia;
+  width: 16px;
+  height: 16px;
+  line-height: 16px;
+  text-align: center;
+  border: 1px solid #ddcba2;
+}
+.summary-stats {
+  display: block;
+  color: #c4d9eb;
+  font-size: 14px;
+  margin-bottom: 2px;
+}
+.inspector .readout {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: 7px;
+  flex: 1 1 250px;
+}
+.inspector .readout .metric:nth-child(3n + 1) {
+  border-left: 0;
+}
+.inspector .readout .metric strong {
+  font-size: 15px;
+}
+.inspector .profile .facts {
+  flex: 1 1 296px;
+}
+.inspector .profile p {
+  font-size: 15px;
+  margin: 3px auto;
+}
+#context .profile button {
+  width: 100%;
+}
+#context .choices .extra {
+  font-size: 14px;
+  line-height: 1.1;
+}
+#context .choices .unavailable {
+  background: #242138;
+  border-color: #968596;
+  opacity: 1;
+  filter: none;
+}
+#context .choices .unavailable .extra {
+  color: #e1dfed;
+}
+#context .mastery.bond .choices {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#context .bond .path0 .master-name {
+  color: #ade0ff;
+}
+#context .bond .path2 .master-name {
+  color: #ffb77c;
+}
+#context .bond .requirement {
+  display: block;
+  color: #a1ffdf;
+  font-size: 14px;
+}
+#context .bond .unavailable .requirement {
+  color: #ffbfab;
+}
+#context .bond-note {
+  grid-area: orders;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding-top: 7px;
+}
+#context .bond-note small {
+  font-weight: 500;
+  line-height: 1.15;
+}
+#context .bond-note button {
+  color: var(--sun);
+  flex: none;
+  padding-inline: 7px;
+}
+#context .rank {
+  letter-spacing: 1px;
+}
+#context .rank i {
+  color: #9590a9;
+}
+#income {
+  display: inline-block;
+  color: #9ff8cf;
+  white-space: nowrap;
+}
+@media (min-width: 930px) and (min-height: 541px) {
+  #kit .card {
+    width: clamp(55px, calc((100vw - 584px) / 6), 86px);
+    height: 88px;
+  }
+  #kit .card img {
+    width: 48px;
+    height: 48px;
+  }
+  #kit .card:nth-child(2) {
+    margin-right: 4px;
+  }
+  #kit .card:nth-child(2):after {
+    border-right: 1px solid var(--line);
+  }
+  #context,
+  body.examining #context {
+    bottom: calc(var(--bot) + 126px);
+  }
+  #roll {
+    margin-left: 3px;
+    width: 57px;
+  }
+  #jobs {
+    left: calc(var(--left) + 112px);
+  }
+  #jobs button {
+    padding-inline: 6px;
+  }
+}
+@media (min-width: 930px) and (max-width: 1080px) and (min-height: 541px) {
+  #kit {
+    gap: 3px;
+    padding: 4px;
+  }
+  #kit .card {
+    width: clamp(48px, calc((100vw - 625px) / 6), 70px);
+  }
+  #kit .card strong {
+    font-size: 13px;
+  }
+  #kit .card img {
+    width: 42px;
+    height: 42px;
+  }
+  #kit .card kbd {
+    display: none;
+  }
+  #dock {
+    gap: 11px;
+  }
+  #dock > .chime {
+    width: 66px;
+  }
+  #jobs {
+    left: calc(var(--left) + 110px);
+    bottom: calc(var(--bot) + 10px);
+  }
+  #jobs button {
+    font-size: 14px;
+  }
+}
+@media (min-width: 1081px) and (max-width: 1220px) {
+  #jobs button {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 929px) and (min-height: 541px) {
+  #kit {
+    width: min(552px, calc(100vw - var(--left) - var(--right) - 12px));
+    padding: 3px;
+    gap: 3px;
+  }
+  #kit .card {
+    height: 68px;
+    flex: 1;
+    min-width: 44px;
+  }
+  #kit .card img {
+    width: 36px;
+    height: 36px;
+  }
+  #kit .card strong {
+    font-size: 13px;
+    margin: 0 auto 1px;
+  }
+  #tools #roll {
+    height: 46px;
+    align-self: center;
+    padding: 0;
+  }
+  #tools #roll .refresh {
+    width: 20px;
+    height: 20px;
+  }
+  #tools button {
+    min-width: 44px;
+    padding-inline: 6px;
+  }
+  #roll strong {
+    display: none;
+  }
+  #context .bond .choices {
+    gap: 5px;
+  }
+  #context .mastery.bond .choices {
+    grid-template-columns: 1fr;
+  }
+  #context .bond .choices button {
+    display: grid;
+    grid-template-columns: 1fr 1.05fr;
+    gap: 3px 5px;
+    align-items: center;
+    padding: 7px;
+  }
+  #context .bond .master-name {
+    font-size: 14px;
+  }
+  #context .bond .effect {
+    font-size: 15px;
+  }
+  #context .bond .extra {
+    font-size: 13px;
+    grid-column: 1/-1;
+  }
+  #context .bond .requirement {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  #context .bond .effect {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  #context .bond-note {
+    padding-top: 5px;
+  }
+}
+@media (max-width: 365px) and (min-height: 541px) {
+  #tools {
+    gap: 3px;
+  }
+  #tools button,
+  #tools [data-act='rites'],
+  #tools [data-act='squad'],
+  #tools #roll {
+    width: 44px;
+    min-width: 44px;
+    padding: 1px;
+  }
+  #tools small {
+    font-size: 12px;
+  }
+  #dock > .portrait,
+  #dock > .chime {
+    width: 48px;
+    bottom: 84px;
+  }
+  #dock > .portrait {
+    left: 4px;
+  }
+  #dock > .chime {
+    right: 4px;
+  }
+  #kit .card strong {
+    font-size: 12px;
+  }
+  #kit .card {
+    padding-inline: 1px;
+  }
+  #context .target-panel .row button {
+    padding-inline: 6px;
+  }
+}
+@media (max-height: 540px) {
+  #kit {
+    gap: 3px;
+  }
+  #kit .card {
+    width: clamp(44px, calc((100vw - var(--left) - var(--right) - 250px) / 6), 73px);
+  }
+  #kit .card strong,
+  #roll strong {
+    display: none;
+  }
+  #roll {
+    width: 44px;
+    min-width: 44px;
+  }
+  #roll .refresh {
+    width: 20px;
+    height: 20px;
+  }
+  #kit .permanent,
+  #kit .pin {
+    font-size: 13px;
+    width: 13px;
+    right: 1px;
+  }
+  #context .bond-note {
+    padding-top: 3px;
+  }
+  #context .choices .extra {
+    font-size: 13px;
+  }
+  #context .summary-stats {
+    font-size: 13px;
+  }
+  #context .inspector .metric strong {
+    font-size: 15px;
+  }
+}
+@media (max-height: 540px) and (max-width: 670px) {
+  #income {
+    font-size: 12px;
+    margin-left: 0;
+  }
+  #kit .card {
+    padding-inline: 0;
+  }
+  #dock > .portrait,
+  #dock > .chime {
+    width: 47px;
+  }
+}
+@media (max-width: 375px) {
+  #income {
+    font-size: 12px;
+  }
+}
+/* A frozen field behind the rites gives players time to compare commitments. */
+.modal.book.sanctuary {
+  width: min(910px, calc(100vw - var(--left) - var(--right) - 18px));
+  height: min(767px, calc(100dvh - var(--bot) - var(--top) - 24px));
+  gap: 8px;
+}
+.sanctuary .book-head .cost {
+  font-weight: 700;
+  font-size: 19px;
+  margin-right: 9px;
+}
+.rite-budget,
+.rite-budget span,
+.rite-tree header,
+.confirm-rite,
+.council-ledger {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.rite-budget {
+  border-block: 1px solid #d9d1fb29;
+  padding: 9px 4px;
+  justify-content: space-between;
+  color: var(--sun);
+}
+.rite-budget span {
+  gap: 7px;
+}
+.rite-budget i {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid #9492a9;
+  background: #171629;
+  transform: rotate(45deg) scale(0.84);
+  box-shadow: 0 0 0 2px #14142a;
+  border-radius: 2px;
+}
+.rite-budget .empty {
+  background: #2e635e;
+  border-color: #8fffdb;
+}
+.rite-budget .spent {
+  background: var(--gold);
+  border-color: var(--sun);
+}
+.sanctuary .book-content {
+  padding: 0 6px 5px 3px;
+}
+.sanctuary .book-content .oath-info {
+  color: #dcdff0;
+  font-size: 16px;
+  margin: 6px auto 12px;
+}
+.rite-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.rite-tree {
+  border: 1px solid #73718c;
+  border-top: 2px solid var(--bell);
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(152deg, #32334c, #181d33 66%);
+  box-shadow: 0 2px 4px #04071966;
+}
+.rite-tree header {
+  background: linear-gradient(105deg, #64598438, transparent);
+  padding: 7px 10px;
+  gap: 9px;
+  border-bottom: 1px solid #bbb1e033;
+}
+.rite-tree header img {
+  width: 60px;
+  height: 60px;
+}
+.rite-tree header b {
+  margin-left: auto;
+}
+.rite-tree header small {
+  font-weight: 500;
+  font-size: 15px;
+}
+.sanctuary .rite-tree h3 {
+  font: 700 20px/1.12 var(--display);
+  color: var(--bell);
+  margin: 0 0 3px;
+}
+.rite-tree ol {
+  list-style: none;
+  padding: 0 11px;
+  margin: 0;
+  flex: 1;
+}
+.rite-tree li {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 10px 0;
+}
+.rite-tree li + li {
+  border-top: 1px solid #d4ceff1f;
+}
+.rite-tree li i {
+  font: 700 14px/21px 'Alegreya Sans';
+  flex: none;
+  text-align: center;
+  color: #cbc6dd;
+  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+  background: #14182c;
+  border: 1px solid #7c7d96;
+}
+.rite-tree li strong {
+  font-size: 17px;
+  color: #efe3d9;
+}
+.rite-tree li.learned strong,
+.rite-tree li.upcoming strong {
+  color: var(--bell);
+}
+.rite-tree li.learned i {
+  background: var(--bell);
+  color: #101327;
+  border-color: var(--bell);
+}
+.rite-tree li.upcoming i {
+  border-color: var(--bell);
+  color: var(--bell);
+}
+.rite-grid .rite-tree p {
+  font-size: 15px;
+  color: #e1dfed;
+  margin: 2px 0 0;
+  line-height: 1.16;
+}
+.rite-action {
+  padding: 6px 12px 9px;
+  text-align: center;
+}
+.rite-action > button,
+.confirm-rite button {
+  border-color: var(--bell);
+  color: var(--bell);
+  min-height: 44px;
+  width: 100%;
+  padding: 5px 7px;
+  font-size: 17px;
+}
+.rite-action > button.dim-rite {
+  color: #f7dfd4;
+  background: #242136;
+  border-color: #807691;
+  filter: none;
+}
+.rite-action > button.dim-rite .cost,
+.rite-action > button.dim-rite + small {
+  color: #ffc5af;
+}
+.rite-action small {
+  min-height: 16px;
+  margin-top: 7px;
+  line-height: 1.13;
+}
+.rite-action button.primary,
+.rite-action button.primary .cost {
+  color: #271324;
+}
+.confirm-rite button.primary {
+  flex: 1;
+  white-space: nowrap;
+}
+.confirm-rite button + button {
+  width: auto;
+  font-size: 15px;
+}
+.completed {
+  color: var(--bell);
+  font-weight: 700;
+  padding-top: 12px;
+}
+.rite-tree footer {
+  background: #0e1327;
+  border-top: 1px solid #4c4c64;
+  padding: 11px 13px;
+  min-height: 108px;
+}
+.rite-tree footer strong {
+  font-size: 16px;
+  color: var(--bell);
+}
+.rite-tree footer small {
+  margin-top: 6px;
+  color: var(--gold);
+  line-height: 1.15;
+}
+.council-ledger {
+  justify-content: center;
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--gold);
+}
+@media (max-width: 739px) {
+  .modal.book.sanctuary {
+    padding: 11px 9px;
+    gap: 6px;
+  }
+  .rite-grid {
+    grid-template-columns: 1fr;
+  }
+  .rite-budget {
+    font-size: 15px;
+    padding: 7px 3px;
+  }
+  .rite-budget i {
+    width: 11px;
+    height: 11px;
+  }
+  .rite-budget span {
+    gap: 5px;
+  }
+  .rite-tree header img {
+    width: 50px;
+    height: 50px;
+  }
+  .rite-tree footer {
+    min-height: auto;
+  }
+  .rite-tree li {
+    padding: 8px 0;
+  }
+  .sanctuary .book-head .cost {
+    font-size: 16px;
+    margin-right: 0;
+  }
+  .sanctuary .book-head h2 {
+    font-size: 20px;
+  }
+  .sanctuary .book-head {
+    gap: 4px;
+  }
+  .sanctuary .book-head button {
+    padding-inline: 7px;
+  }
+}
+@media (max-height: 540px) {
+  .modal.book.sanctuary {
+    height: calc(100dvh - var(--bot) - var(--top) - 12px);
+    padding: 6px 11px;
+    gap: 3px;
+  }
+  .rite-budget {
+    font-size: 15px;
+    padding: 4px;
+  }
+  .rite-tree li {
+    padding-block: 6px;
+  }
+}
+@media (max-width: 359px) {
+  .sanctuary .book-head h2 {
+    font-size: 17px;
+  }
+  .rite-budget {
+    font-size: 14px;
+  }
+  .rite-budget i {
+    width: 10px;
+    height: 10px;
+  }
+}
+
+#context button.profile-link {
+  padding: 0;
+}
+@media (max-width: 929px) and (min-height: 541px) {
+  body.examining #zoom {
+    top: calc(var(--top) + 111px);
+    right: calc(var(--right) + 6px);
+    transform: none;
+    flex-direction: row;
+  }
+  body.examining #zoom button + button {
+    border-left: 1px solid #9289a5;
+    border-top: 0;
+  }
+  body.examining #intel {
+    display: none;
+  }
+  body.examining #chants {
+    left: 6px;
+    transform: none;
+    flex-direction: column;
+  }
+  #context .bond .choices button {
+    gap: 2px 5px;
+    padding: 6px 8px;
+  }
+  #context .bond .choices .requirement {
+    font-size: 13px;
+  }
+  #context .bond .metrics {
+    flex-direction: row !important;
+    gap: 8px !important;
+    flex-wrap: wrap;
+  }
+  #context .bond .bond-note {
+    gap: 8px;
+  }
+  #context .bond .bond-note small {
+    font-size: 14px;
+  }
+}
+@media (max-width: 929px) and (min-height: 541px) and (max-height: 710px) {
+  body.examining:has(.bond, .details) #dock > .round,
+  body.examining:has(.bond, .details) #tools {
+    visibility: hidden;
+  }
+  body.examining #context .inspector:is(.bond, .details) {
+    max-height: calc(100dvh - var(--top) - var(--bot) - 179px);
+  }
+}
+@media (max-height: 540px) {
+  #context .profile-link .bust {
+    display: grid;
+    width: 44px;
+    height: 44px;
+  }
+  #context .inspector .identity {
+    min-width: 0;
+  }
+  #context .mastery.bond .choices {
+    gap: 5px;
+  }
+  #context .inspector .choices button {
+    white-space: normal;
+    gap: 3px;
+    padding: 6px 8px;
+  }
+  #context .bond-note small {
+    font-size: 14px;
+  }
+  #context .inspector .purchases button {
+    padding-inline: 5px;
+  }
+  #context .inspector .purchases {
+    gap: 5px;
+  }
+}
+@media (max-height: 375px) {
+  body.examining #intel,
+  body.examining #chants {
+    display: none;
+  }
+  #context .inspector {
+    max-height: calc(100dvh - var(--top) - var(--bot) - 66px);
+  }
+  #context .inspector .life {
+    font-size: 13px;
+  }
+  #context .inspector .rank {
+    font-size: 11px;
+  }
+  #context .inspector .unit-name strong {
+    font-size: 15px;
+  }
+  #context .inspector .unit-name {
+    margin-bottom: 2px;
+  }
+  #context .inspector .master-name {
+    font-size: 13px;
+  }
+  #context .inspector .effect,
+  #context .inspector .requirement {
+    font-size: 14px;
+  }
+  #context .identity .profile-link {
+    width: 44px;
+    min-width: 44px;
+  }
+  #context .inspector .metric strong span {
+    white-space: nowrap;
+    display: block;
+  }
+}
+@media (max-height: 540px) and (max-width: 710px) {
+  #context .inspector {
+    grid-template-columns: minmax(133px, 1fr) minmax(148px, 1.24fr) auto;
+    padding-inline: 6px;
+  }
+  #context .inspector .choices button {
+    padding: 5px;
+  }
+  #context .inspector .identity {
+    gap: 4px;
+  }
+  #context .inspector .purchases button {
+    padding-inline: 4px;
+  }
+}
+
+#context .target-panel:has([data-act='turnWall']) .row {
+  justify-content: center;
+  gap: 5px;
+}
+#context [data-act='turnWall'] {
+  color: var(--mint);
+}
+#context .target-panel:has([data-act='turnWall']) button {
+  padding-inline: 8px;
+}
+@media (max-width: 430px), (max-height: 540px) {
+  #context .target-panel:has([data-act='turnWall']) button {
+    font-size: 15px;
+    padding-inline: 6px;
+  }
+  #context .target-panel:has([data-act='turnWall']) button[data-act='repeat'] svg {
+    display: none;
+  }
+}
+@media (max-width: 366px) {
+  #context .target-panel:has([data-act='turnWall']) button {
+    font-size: 14px;
+    padding-inline: 4px;
+  }
+  #context .target-panel:has([data-act='turnWall']) button[data-act='repeat'] span {
+    display: none;
+  }
+  #context .target-panel:has([data-act='turnWall']) button[data-act='repeat'] svg {
+    display: inline-block;
+  }
+}
+
+/* Matching blueprints remain ordinary placements until the player opts in. */
+#kit .match:after {
+  opacity: 0.27;
+}
+#kit .match kbd {
+  color: var(--mint);
+}
+#kit .match strong {
+  color: var(--mint);
+}
+#kit .match strong:before {
+  content: '↑ ';
+  font: 700 14px/1 'Alegreya Sans';
+}
+#context .target-panel .match-option {
+  color: #abffde;
+  border-color: #83b9b8;
+  padding-inline: 7px;
+}
+#context .inspector button.credit {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 3px 9px;
+  border: 1px solid #706c91;
+  font-size: 15px;
+  padding: 5px 8px;
+  color: #e9e5ff;
+}
+#context .credit span:first-child:before {
+  content: '◇ ';
+  color: var(--mint);
+}
+#context .credit.on span:first-child:before {
+  content: '';
+}
+#context .credit strong,
+#context .credit .cost {
+  color: var(--mint);
+  font-size: 14px;
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+#context .inspector button.credit.on {
+  border-color: var(--mint);
+  background: #144545;
+  color: #eafffa;
+}
+#context .inspector .tip:has(.credit) {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+}
+#context .inspector .tip:has(.credit) .shortfall {
+  margin: 0;
+}
+#context .target-panel:has(.match-option) .row button {
+  padding-inline: 6px;
+}
+@media (max-width: 425px), (min-width: 930px) and (max-width: 1120px) {
+  #context .target-panel:has(.match-option) .row button {
+    font-size: 15px;
+    padding-inline: 5px;
+  }
+  #kit .match strong:before {
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    content: '↑';
+    color: var(--mint);
+    font: 700 14px/1 'Alegreya Sans';
+  }
+  #context .inspector button.credit {
+    font-size: 14px;
+    gap: 4px;
+    padding: 4px 6px;
+  }
+}
+@media (max-height: 540px) {
+  #kit .match:before {
+    content: '↑';
+    height: auto;
+    inset: 1px auto auto 2px;
+    color: var(--mint);
+    background: none;
+    font-size: 14px;
+  }
+}
+@media (max-width: 375px), (max-height: 375px) {
+  #context .inspector .tip:has(.credit) {
+    flex-basis: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #context .inspector button.credit {
+    justify-content: center;
+  }
+  #context .inspector .tip:has(.credit) .shortfall {
+    font-size: 13px;
+  }
+}
+
+.setup-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.setup-options label {
+  flex: 1;
+  margin: 0;
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+.setup-options button {
+  font-size: 16px;
+  padding: 5px 10px;
+}
+#difficulty {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#difficulty .icon {
+  width: 21px;
+  height: 21px;
+}
+.modal.book.difficulty {
+  width: min(444px, calc(100vw - var(--left) - var(--right) - 18px));
+  height: auto;
+  max-height: calc(100dvh - var(--top) - var(--bot) - 20px);
+}
+.difficulty .book-content {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 3px 6px 4px 3px;
+}
+.difficulty .book-content button {
+  flex: none;
+  text-align: left;
+  gap: 10px;
+  justify-content: flex-start;
+  padding: 10px;
+}
+.difficulty .book-content img {
+  height: 70px;
+  width: 70px;
+  flex: none;
+}
+.difficulty .book-content small {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.18;
+  margin-top: 4px;
+  color: #f3ecf5;
+}
+.difficulty .book-content b {
+  font: 700 19px var(--display);
+}
+.eclipse-mark {
+  font-family: Georgia;
+  color: #ff9a75;
+}
+@media (max-width: 400px) {
+  .setup-options label {
+    font-size: 16px;
+  }
+  .setup-options button {
+    font-size: 15px;
+    padding-inline: 8px;
+  }
+  .difficulty .book-content img {
+    width: 52px;
+    height: 52px;
+  }
+  .difficulty .book-content button {
+    padding: 7px;
+  }
+}
+@media (max-height: 540px) {
+  .setup-options label {
+    font-size: 15px;
+  }
+  .setup-options button {
+    padding: 3px 6px;
+    font-size: 15px;
+  }
+  .difficulty .book-content img {
+    width: 55px;
+    height: 55px;
+  }
+  .difficulty .book-content small {
+    font-size: 15px;
+  }
+  .difficulty .book-content button {
+    padding: 6px;
+  }
+  #wave:has(.eclipse-mark) {
+    font-size: 14px;
+  }
+}
+@media (max-height: 540px) and (max-width: 665px) {
+  #wave:has(.eclipse-mark) {
+    font-size: 12px;
+  }
+  #wave .eclipse-mark {
+    position: absolute;
+    top: 0;
+    left: 0;
+    font-size: 10px;
+  }
+}
+@media (max-width: 374px) {
+  .targeting:has([data-act='priority3']) .rule {
+    display: none;
+  }
+  #context .targeting:has([data-act='priority3']) button {
+    padding-inline: 4px;
+    font-size: 14px;
+  }
+}
+
+/* The placement message changes while the mouse crosses the field.
+   Anchor the buttons to the lower right of a stable sheet. */
+@media (min-width: 930px) and (min-height: 541px) {
+  body.target:not(.overview) #context {
+    width: min(724px, calc(100vw - var(--left) - var(--right) - 368px));
+    max-width: none;
+  }
+}
+@media (max-height: 540px) and (min-width: 711px) {
+  body.target:not(.overview) #context {
+    width: min(710px, calc(100vw - var(--left) - var(--right) - 168px));
+    max-width: none;
+  }
+}
+@media (min-width: 930px) and (min-height: 541px), (max-height: 540px) and (min-width: 711px) {
+  body.target:not(.overview) #context .target-panel {
+    width: 100%;
+    min-height: 58px;
+  }
+  body.target:not(.overview) #context .target-panel .row {
+    align-self: flex-end;
+    margin-left: auto;
+  }
+  body.target:not(.overview) #context .target-panel .tip {
+    flex: 1;
+  }
+}
+@media (max-height: 540px) and (max-width: 710px) {
+  body.target:not(.overview) #context {
+    width: calc(100vw - var(--left) - var(--right) - 140px);
+    max-width: none;
+  }
+  body.target:not(.overview) #context .target-panel {
+    flex-direction: column;
+    text-align: center;
+  }
+}

@@ -1,0 +1,159 @@
+import { chromium } from 'playwright'
+import { readFileSync } from 'node:fs'
+import { preview } from 'vite'
+import assert from 'node:assert/strict'
+import { writeFileSync } from 'node:fs'
+const dev = process.argv.includes('--dev')
+const server = dev
+  ? undefined
+  : await preview({ preview: { port: 4269, host: '127.0.0.1', strictPort: true } })
+const b = await chromium.launch({ channel: 'chrome' })
+const p = await b.newPage()
+p.on('pageerror', (e) => console.error(e.message))
+const results = []
+try {
+  await p.goto(dev ? 'http://localhost:4290/?test' : 'http://127.0.0.1:4269/?test')
+  await p.waitForFunction(() => window.game)
+  await p.evaluate(
+    (data) => {
+      game.scout(256, 'lily')
+      game.start(game.m.constructor.load(data))
+      game.a.reduced = true
+      game.a.fly(game.m.hero, game.a.combat, true, false)
+      game.paused = true
+      game.speed = 1
+      game.m.state.bone = 10426
+      game.m.state.council.ranks = [2, 2, 2]
+    },
+    readFileSync('reports/showcase.json', 'utf8'),
+  )
+  for (const [width, height, safe] of [
+    [1440, 900],
+    [940, 675],
+    [844, 390],
+    [390, 844],
+    [360, 800],
+    [568, 320],
+    [320, 568],
+    [768, 1024],
+    [640, 480],
+    [1000, 490],
+    [532, 775],
+    [390, 844, [47, 34, 0, 0]],
+    [844, 390, [0, 21, 47, 47]],
+    [1024, 768, [24, 20, 0, 0]],
+    [393, 852, [59, 34, 0, 0]],
+  ]) {
+    await p.setViewportSize({ width, height })
+    await p.evaluate((safe) => {
+      for (const [i, side] of ['top', 'bot', 'left', 'right'].entries())
+        document.documentElement.style.setProperty('--' + side, (safe?.[i] || 0) + 'px')
+      game.resize()
+    }, safe)
+    await p.waitForTimeout(130)
+    const errors = await p.evaluate((safe) => {
+      const g = game,
+        s = g.m.state,
+        a = g.a
+      s.eclipse = true
+      const bugs = new Set()
+      const check = (k) => {
+        const root = document.querySelector('#context')
+        for (const e of [root, ...root.querySelectorAll('*'), ...document.querySelectorAll('button')]) {
+          if (!e.clientWidth || getComputedStyle(e).visibility === 'hidden') continue
+          const r = e.getBoundingClientRect()
+          const name = k + ' ' + (e.dataset?.act || e.id || e.className || e.tagName)
+          if (!e.classList.contains('round') && e.scrollWidth > e.clientWidth + 1)
+            bugs.add(name + ' overflow ' + (e.scrollWidth - e.clientWidth))
+          if (e.tagName !== 'BUTTON' || e.disabled) continue
+          if (
+            r.left < (safe?.[2] || 0) - 0.1 ||
+            r.right > innerWidth + 0.1 - (safe?.[3] || 0) ||
+            r.bottom > innerHeight + 0.1 - (safe?.[1] || 0) ||
+            r.top < (safe?.[0] || 0) - 0.1
+          )
+            bugs.add(name + ' offscreen')
+          if (r.height < 43.98 || r.width < 43.98) bugs.add(name + ' small')
+          const covered = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+          if (!e.contains(covered))
+            bugs.add(
+              name +
+                ' covered by ' +
+                (covered?.closest('button')?.dataset.act || covered?.id || covered?.tagName),
+            )
+        }
+      }
+      g.paused = false
+      g.a.fly(g.m.hero, g.a.combat, true, false)
+      const seen = new Set()
+      for (const u of s.units)
+        if (u.team === 1 && !seen.has(u.kind)) {
+          seen.add(u.kind)
+          const old = { ...u }
+          for (const [mode, tier] of [
+            ['stats', 1],
+            ['mastery', 2],
+            ['temper', 3],
+            ['stats', 4],
+            ['bond', 4],
+            ['stats', 5],
+            ['release', 5],
+            ['salvage', 2],
+          ]) {
+            u.level = tier
+            u.path = tier >= 3 ? 0 : undefined
+            u.temper = tier >= 4 ? 0 : undefined
+            u.bond = tier === 5 ? 0 : undefined
+            u.hp = u.maxHp - 101
+            g.select([u.id])
+            g.inspection = mode
+            g.hud()
+            check(u.kind + ' ' + mode + ' ' + tier)
+          }
+          u.path = u.temper = u.bond = undefined
+          Object.assign(u, old)
+        }
+      g.action('cancel')
+      g.action('card0')
+      g.wallFrom = { x: g.m.crypt.x + 4.5, y: g.m.crypt.y + 4.5 }
+      g.preview({ x: g.m.crypt.x + 4.5, y: g.m.crypt.y + 9.5 })
+      g.hud()
+      check('wall')
+      g.action('cancel')
+      for (const i of [2, 3, 4, 5]) {
+        g.action('card' + i)
+        g.hud()
+        check('offer ' + i)
+        g.action('cancel')
+      }
+      // Hover messages should never push an upgrade or confirmation
+      // away from a finger or pointer that's travelling towards it.
+      g.action('card2')
+      const positions = []
+      for (const dx of [0, 10, 15, 22, 30, 41]) {
+        g.preview({ x: g.m.crypt.x + dx, y: g.m.crypt.y })
+        g.hud()
+        const box = document.querySelector('#context [data-act=confirm]').getBoundingClientRect()
+        positions.push([box.x, box.y])
+      }
+      if (positions.some(([x, y]) => Math.abs(x - positions[0][0]) > 1 || Math.abs(y - positions[0][1]) > 1))
+        bugs.add('Placement buttons shifted on hover')
+      g.action('cancel')
+      g.action('bell1')
+      g.hud()
+      check('bell')
+      g.action('cancel')
+      g.action('hero')
+      g.hud()
+      g.paused = true
+      return [...bugs]
+    }, safe)
+    console.log(width, height, safe || '', errors.length, errors.slice(0, 5))
+    results.push({ width, height, insets: safe ?? [0, 0, 0, 0], errors })
+  }
+  writeFileSync('reports/layouts.json', JSON.stringify(results, null, 2))
+  assert(!results.some((r) => r.errors.length), 'See reports/layouts.json')
+} finally {
+  await b.close()
+  await server?.close()
+}

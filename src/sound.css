@@ -1,0 +1,262 @@
+/* Audio controls stay in CSS pixels, independent of world zoom. */
+.quick-mute,
+.mute-switch {
+  color: var(--mint);
+  min-width: 46px;
+  padding: 5px 9px;
+}
+.speaker .silent,
+.audio-muted .speaker .audible {
+  display: none;
+}
+.audio-muted .speaker .silent {
+  display: block;
+  stroke: #ff9587;
+}
+.title-sound {
+  position: absolute;
+  right: calc(var(--right) + 18px);
+  top: calc(var(--top) + 17px);
+  display: flex;
+  gap: 7px;
+}
+.mix-button {
+  gap: 10px;
+}
+.mix-button svg {
+  color: var(--mint);
+}
+#sound-panel {
+  box-sizing: border-box;
+  width: min(425px, calc(100vw - var(--left) - var(--right) - 20px));
+  max-width: none;
+  max-height: calc(100dvh - var(--top) - var(--bot) - 18px);
+  border: 3px double #c4af94;
+  background: radial-gradient(ellipse at 20% -30%, #42435d, #171b30 70%, #101326);
+  color: #fff2d7;
+  margin: auto;
+  border-radius: 14px;
+  padding: 22px;
+  box-shadow:
+    0 0 0 3px #101223,
+    0 15px 46px #060714bb,
+    inset 0 0 16px #0c0c20;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#sound-panel[open] {
+  display: grid;
+  gap: 16px;
+}
+#sound-panel::backdrop {
+  background: #0a0d20bb;
+}
+#sound-panel button {
+  touch-action: manipulation;
+}
+.mix-head,
+.mix-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mix-head h2 {
+  margin: 0;
+  font-size: 27px;
+}
+.mix-head small {
+  color: #b7c9db;
+  line-height: 1.2;
+  font-size: 15px;
+}
+.mute-switch {
+  font-size: 16px;
+  white-space: nowrap;
+  color: #e4d7f2;
+}
+.faders {
+  border-block: 1px solid #aaa3bb55;
+  padding: 9px 0;
+}
+#sound-panel .fader {
+  display: grid;
+  margin: 0;
+  grid-template-columns: 74px minmax(0, 1fr) 42px;
+  gap: 12px;
+  align-items: center;
+  height: 51px;
+  font-weight: 700;
+  font-size: 17px;
+}
+.fader output {
+  text-align: right;
+  font-size: 15px;
+  color: var(--mint);
+  font-variant-numeric: tabular-nums;
+}
+.fader input {
+  width: 100%;
+  height: 44px;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: none;
+  cursor: pointer;
+  outline-offset: 1px;
+  margin: 0;
+  min-height: 44px;
+}
+.fader input::-webkit-slider-runnable-track {
+  height: 7px;
+  background: linear-gradient(90deg, #68dcc5 var(--value), #090d1e var(--value));
+  border: 1px solid #111424;
+  border-radius: 5px;
+  box-shadow: 0 1px 0 #7f7c9c;
+}
+.fader input::-moz-range-track {
+  height: 6px;
+  background: linear-gradient(90deg, #68dcc5 var(--value), #090d1e var(--value));
+  border-radius: 5px;
+  box-shadow: 0 1px 0 #7f7c9c;
+}
+.fader input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  margin-top: -8px;
+  background: linear-gradient(#ffe6a5, #cf853c);
+  border: 2px solid #ffecbf;
+  box-shadow: 0 1px 0 2px #352036;
+}
+.fader input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #f2b362;
+  border: 2px solid #ffecbf;
+  box-shadow: 0 1px 0 2px #352036;
+}
+.audition small {
+  margin-bottom: 9px;
+  text-align: center;
+  letter-spacing: 0.1em;
+  font: 700 13px var(--display);
+  color: var(--gold);
+}
+#sound-panel .row button {
+  padding-inline: 6px;
+  font-size: 16px;
+  flex: 1 0 auto;
+}
+#sound-panel .row .icon {
+  width: 22px;
+}
+#sound-panel button:disabled {
+  opacity:1;
+  background:#272338;
+  color:#e2dcec;
+  border-color:#827a94;
+  cursor:not-allowed;
+  filter:none;
+}
+#sound-panel button:disabled svg {opacity:.65}
+#sound-panel .mix-actions {
+  margin-top: 3px;
+}
+#sound-panel .mix-actions button {
+  flex: 1;
+}
+@media (max-width: 410px) {
+  #sound-panel {
+    padding: 14px;
+  }
+  #sound-panel .fader {
+    font-size: 16px;
+    gap: 8px;
+    grid-template-columns: 67px 1fr 38px;
+  }
+  .title-sound {
+    top: calc(var(--top) + 10px);
+    right: calc(var(--right) + 10px);
+  }
+  .title-sound .mix-button {
+    font-size: 16px;
+    padding: 4px 9px;
+    gap: 6px;
+  }
+  #sound-panel .row button {
+    font-size: 15px;
+    gap: 3px;
+    padding-inline: 3px;
+  }
+  #sound-panel .row .icon {
+    width: 18px;
+  }
+}
+@media (max-height: 540px) and (min-width: 510px) {
+  #sound-panel {
+    width: min(650px, calc(100vw - var(--left) - var(--right) - 24px));
+    padding: 11px 15px;
+  }
+  #sound-panel[open] {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 16px;
+  }
+  .mix-head,
+  .faders {
+    grid-column: 1/-1;
+  }
+  .mix-head h2 {
+    font-size: 21px;
+  }
+  .faders {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 20px;
+    padding-block: 4px;
+  }
+  #sound-panel .fader {
+    height: 45px;
+    grid-template-columns: 62px 1fr 32px;
+    gap: 7px;
+    font-size: 15px;
+  }
+  .fader output {
+    font-size: 14px;
+  }
+  .audition small {
+    margin: 0 0 4px;
+    font-size: 12px;
+  }
+  #sound-panel .row button {
+    font-size: 15px;
+    gap: 1px;
+  }
+  #sound-panel .mix-actions {
+    align-self: end;
+  }
+  .title-sound {
+    top: calc(var(--top) + 7px);
+    right: calc(var(--right) + 9px);
+  }
+}
+@media (max-height: 540px) and (max-width: 700px) {
+  #sound-panel .row .icon {
+    display: none;
+  }
+}
+@media (max-width: 384px), (max-height: 540px) and (max-width: 760px) {
+  .transport .quick-mute {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .modal .row > button {
+    padding-inline: 5px;
+    font-size: 15px;
+  }
+}
