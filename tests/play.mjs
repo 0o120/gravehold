@@ -113,9 +113,13 @@ try {
     await ground([x + 5.5, y + 4.5], !touch)
     await p.waitForFunction(() => game.lesson === 1)
     await click('card1')
+    // A deliberate Shift-click retains the inspection workflow on desktop.
+    if (!touch) await p.keyboard.down('Shift')
     await ground([x + 5, y - 2])
+    if (!touch) await p.keyboard.up('Shift')
     await settled()
     await size()
+    assert(await ev(() => game.pinned))
     const check = await ev(() => [game.v.preview.x, game.v.preview.y, game.v.preview.ok])
     assert.deepEqual(
       check,
@@ -210,8 +214,7 @@ try {
           )),
       )
       await ground([x + 3.5, y + 5.5])
-      assert(await ev(() => game.v.preview?.ok))
-      await click('confirm')
+      assert(await ev(() => !game.v.building && game.m.state.log.at(-1)?.action === 'build'))
       await p.waitForFunction(() =>
         game.m.state.units.some((u) =>
           ['rider', 'guard', 'hexer', 'cantor', 'ranger', 'reaper', 'warden'].includes(u.kind),
@@ -250,10 +253,11 @@ try {
       await ground(out)
       await settled()
       await click('card1')
+      const spot = await ev(([x, y]) => game.a.screen({ x, y }), out)
+      await p.mouse.move(spot.x, spot.y)
+      await p.waitForFunction(() => game.v.preview?.ok && game.v.preview.eta > 50)
       await ground(out)
-      await settled()
-      assert(await ev(() => game.v.preview.eta > 50))
-      await click('confirm')
+      assert.equal(await ev(() => !!game.v.building), false)
       assert.equal(await ev(() => game.m.state.jobs.length), 1)
       await click('speed')
       await p.waitForFunction(() => game.m.state.stats.built === 1, null, { timeout: 25000 })

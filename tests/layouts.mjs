@@ -37,7 +37,14 @@ try {
   )
   for (const [width, height, safe] of [
     [1440, 900],
+    [1920, 1080],
+    [1366, 768],
+    [930, 541],
     [940, 675],
+    [1024, 576],
+    [740, 600],
+    [820, 562],
+    [800, 500],
     [1081, 700],
     [1101, 768],
     [1152, 720],
@@ -78,6 +85,16 @@ try {
           const name = k + ' ' + (e.dataset?.act || e.id || e.className || e.tagName)
           if (!e.classList.contains('round') && e.scrollWidth > e.clientWidth + 1)
             bugs.add(name + ' overflow ' + (e.scrollWidth - e.clientWidth))
+          if (e.classList.contains('key-hint')) {
+            const parent = e.closest('button').getBoundingClientRect()
+            if (
+              r.left < parent.left ||
+              r.top < parent.top ||
+              r.right > parent.right ||
+              r.bottom > parent.bottom
+            )
+              bugs.add(name + ' shortcut outside button')
+          }
           if (e.tagName !== 'BUTTON' || e.disabled) continue
           if (
             r.left < (safe?.[2] || 0) - 0.1 ||
@@ -183,6 +200,13 @@ try {
             g.inspection = mode
             g.hud()
             check(u.kind + ' ' + mode + ' ' + tier)
+            if (mode === 'stats' && tier === 1 && document.querySelector('#context [data-act=repair]')) {
+              const jobs = s.jobs
+              s.jobs = [{ id: 100001, kind: u.kind, x: u.x, y: u.y, cost: 3, progress: 0, repair: u.id }]
+              g.hud()
+              check(u.kind + ' pending repair')
+              s.jobs = jobs
+            }
           }
           u.path = u.temper = u.bond = undefined
           Object.assign(u, old)
@@ -203,15 +227,21 @@ try {
       // Hover messages should never push an upgrade or confirmation
       // away from a finger or pointer that's travelling towards it.
       g.action('card2')
-      const positions = []
-      for (const dx of [0, 10, 15, 22, 30, 41]) {
-        g.preview({ x: g.m.crypt.x + dx, y: g.m.crypt.y })
-        g.hud()
-        const box = document.querySelector('#context [data-act=confirm]').getBoundingClientRect()
-        positions.push([box.x, box.y])
+      for (const pinned of [false, true]) {
+        g.pinned = pinned
+        const positions = []
+        for (const dx of [0, 10, 15, 22, 30, 41]) {
+          g.preview({ x: g.m.crypt.x + dx, y: g.m.crypt.y })
+          g.hud()
+          const action = pinned ? 'confirm' : 'cancel'
+          const box = document.querySelector('#context [data-act=' + action + ']').getBoundingClientRect()
+          positions.push([box.x, box.y])
+        }
+        if (
+          positions.some(([x, y]) => Math.abs(x - positions[0][0]) > 1 || Math.abs(y - positions[0][1]) > 1)
+        )
+          bugs.add('Placement buttons shifted on hover')
       }
-      if (positions.some(([x, y]) => Math.abs(x - positions[0][0]) > 1 || Math.abs(y - positions[0][1]) > 1))
-        bugs.add('Placement buttons shifted on hover')
       g.action('cancel')
       g.action('bell1')
       g.hud()

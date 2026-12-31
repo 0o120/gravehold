@@ -1,6 +1,6 @@
 {
   "name": "gravehold",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,6 +12,7 @@
     "test:tactics": "tsx tests/tactics.ts",
     "test:patrol": "tsx tests/patrol.ts",
     "test:navigation": "node tests/navigation.mjs",
+    "test:desktop": "node tests/pointer-controls.mjs && node tests/pointer-controls.mjs --webkit",
     "test:overview": "node tests/overview.mjs && node tests/overview.mjs --webkit",
     "test:pages": "node tests/pages.mjs",
     "test:conquest": "tsx tests/conquest-campaign.ts",

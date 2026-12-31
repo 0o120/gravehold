@@ -1,4 +1,5 @@
 import { btn, cost, image, svg } from './icons'
+import { globalKeys, keycap } from './shortcuts'
 import { DEFS, role, shortName, type Kind } from './units'
 import {
   BELLS,
@@ -36,9 +37,10 @@ export function hand(cards: Kind[], s: State) {
         (fixed ? ' Always available.' : pinned ? ' Pinned.' : ' Replaced on use.')
       return btn(
         'card' + i,
-        `<kbd>${i + 1}</kbd>${pinned ? svg('pin') : fixed ? '<i class="permanent">∞</i>' : ''}${image(k)}<strong>${shortName(k)}</strong><small>${cost(d.cost)}</small>`,
+        `${pinned ? svg('pin') : fixed ? '<i class="permanent">∞</i>' : ''}${image(k)}<strong>${shortName(k)}</strong><small>${cost(d.cost)}</small>`,
         label,
         'card ' + family.toLowerCase() + (fixed ? ' fixed' : '') + (pinned ? ' pinned' : ''),
+        String(i + 1),
       )
     })
     .join('')
@@ -55,7 +57,8 @@ export function handControls(m: Match, portrait: boolean) {
     roll = document.createElement('button')
     roll.id = 'roll'
     roll.dataset.act = 'refresh'
-    roll.innerHTML = svg('refresh') + '<strong>Roll</strong><small></small>'
+    roll.setAttribute('aria-keyshortcuts', globalKeys.refresh)
+    roll.innerHTML = keycap(globalKeys.refresh) + svg('refresh') + '<strong>Roll</strong><small></small>'
   }
   const key = [costNow, limit, s.council!.pinned.length].join(':')
   if (roll.dataset.key !== key) {

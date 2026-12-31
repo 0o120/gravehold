@@ -1,7 +1,7 @@
 import { Mixer, type Slider } from './mixer'
 import { bells } from './game-sound'
 import { SONGS } from './progression'
-import { svg } from './icons'
+import { svg, keyBtn } from './icons'
 
 const channels: [Slider, string][] = [
   ['master', 'Master'],
@@ -14,8 +14,7 @@ const speaker = `<svg class="speaker" width="26" height="26" viewBox="0 0 32 32"
  <path class="audible" d="M22 11q5 5 0 10M26 7q9 9 0 18"/>
  <path class="silent" d="M22 12l7 8m0-8-7 8"/></svg>`
 const levels = `<svg width="24" height="22" viewBox="0 0 24 22" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M4 2v10m0 5v3M12 2v4m0 5v9M20 2v8m0 5v5M1 14h6M9 8h6m2 4h6"/></svg>`
-export const quickMute = () =>
-  `<button type="button" data-act="quiet" class="quick-mute" title="Mute sound (V)" aria-label="Mute sound (V)">${speaker}</button>`
+export const quickMute = () => keyBtn('quiet', speaker, 'Mute sound', 'quick-mute')
 export const soundButton = () =>
   `<button type="button" data-act="sound" class="mix-button" aria-haspopup="dialog">${levels}Sound</button>`
 export const titleSound = () => `<div class="title-sound">${quickMute()}${soundButton()}</div>`

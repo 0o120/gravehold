@@ -73,7 +73,11 @@ try {
       assert.equal(await p.locator('.rite-tree').count(), 3)
       await click('pause', '#menu')
       await click('crypt')
-      await click('upgrade')
+      if (touch) await click('upgrade')
+      else {
+        assert.equal(await p.locator('#context [data-act=upgrade] .key-hint').innerText(), 'U')
+        await p.keyboard.press('u')
+      }
       assert.match(await p.locator('#context .shortfall').innerText(), /70 more Bone/)
       await click('cancel', '#context')
       let actualMedia
@@ -82,9 +86,14 @@ try {
         await p.waitForFunction(() => !game.a.goal)
         await click('card1')
         const target = await p.evaluate(() => game.a.screen({ x: game.m.crypt.x + 5, y: game.m.crypt.y - 2 }))
-        if (touch) await p.touchscreen.tap(target.x, target.y)
-        else await p.mouse.click(target.x, target.y)
-        await click('confirm', '#context')
+        if (touch) {
+          await p.touchscreen.tap(target.x, target.y)
+          assert(await p.evaluate(() => game.pinned && !game.m.state.jobs.length))
+          await click('confirm', '#context')
+        } else {
+          await p.mouse.click(target.x, target.y)
+          assert(await p.evaluate(() => !game.v.building && game.m.state.jobs[0]?.kind === 'ballista'))
+        }
         await p.waitForFunction(() => game.m.state.stats.built === 1)
         await click('skip')
         await click('start')

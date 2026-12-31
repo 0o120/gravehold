@@ -1,4 +1,4 @@
-# Gravehold 1.4.1 · Conquest
+# Gravehold 1.4.2 · Conquest
 
 ## Playable build
 
@@ -6,7 +6,15 @@ Both [Conquest and Survival](README.md#play) run on desktop and mobile browsers.
 
 Try `GC1-S-ivy` or `GC1-G-lily`. Choose Ridge, defend the Heart, then open **Forts → Assault → Plan next post**. The preview can be canceled without paying. Both manual placement and **Scout + build** use the same reachability and footprint checks. Each mode has its own browser checkpoint.
 
-## Playtests
+## 1.4.2 desktop controls
+
+- Selecting a valid site with the left mouse button places a single order on release. Drag a fence to reserve the complete line. Shift-click pins a preview. Touch and pen input retain confirmation, including on a computer with a mouse attached. Overview clicks zoom in first.
+- The [building panel](docs/gameplay/desktop-shortcuts.png) shows U for upgrades, R for repairs and Del for salvage. R still toggles Repeat during placement. Delete opens the existing confirmation. Enter confirms and Escape keeps the unit. Buttons keep their position through the first tap when switching input devices.
+- The pointer test covers a stationary mouse, panning, loss of pointer capture, releasing over the HUD, canceled and duplicate orders, invalid walls, refunds and keyboard focus. It places a Tithe Vault in a new game and sets its health to 372/400 to reproduce the reported state. Its prices come from the game.
+- The Conquest browser test used 87 control presses on desktop and 90 on touch. The difference is the three former confirmations for the Ballista, first Lantern Post and scouting relay. The inspector and placement tests covered 27 viewport and safe-area combinations in two modes on Chrome and WebKit. The minimum measured contrast for upgrade and repair shortcuts was 7.39 to 1.
+- Both modes loaded offline in Chrome and WebKit, placed orders and restored their checkpoints. The portable archive contained 56 verified files. The simulation, command formats and save version are unchanged.
+
+## 1.4.1 playtests
 
 | Test | Result |
 | --- | --- |

@@ -75,11 +75,17 @@ try {
         if (!colors.length) colors.push(...rgb(style.backgroundColor))
         const label = rgb(style.color)[0],
           price = rgb(getComputedStyle(button.querySelector('.cost')).color)[0]
+        const cap = button.querySelector('.key-hint')
+        const capStyle = getComputedStyle(cap)
+        const shortcut = cap.clientWidth
+          ? Math.min(...rgb(capStyle.backgroundImage).map((bg) => contrast(rgb(capStyle.color)[0], bg)))
+          : null
         const minimum = (fg) => Math.min(...colors.map((bg) => contrast(fg, bg)))
         return {
           id,
           label: minimum(label),
           price: minimum(price),
+          shortcut,
           opacity: style.opacity,
           missing: button.classList.contains('insufficient'),
           primary: button.classList.contains('primary'),
@@ -149,6 +155,11 @@ try {
     })
     const unavailable = data.checks.filter((q) => q.expectBlocked)
     const ratio = Math.min(...unavailable.flatMap((q) => [q.label, q.price]))
+    const visibleKeys = data.checks.map((q) => q.shortcut).filter((value) => value !== null)
+    if (!web && width >= 930 && height >= 541) assert.equal(visibleKeys.length, data.checks.length)
+    if (web) assert.equal(visibleKeys.length, 0)
+    const shortcutRatio = visibleKeys.length ? Math.min(...visibleKeys) : null
+    if (shortcutRatio !== null) assert(Number.isFinite(shortcutRatio) && shortcutRatio >= 7)
     const branchRatio = Math.min(...data.branchText)
     assert(data.branchText.length >= 21)
     assert(branchRatio >= 7)
@@ -156,6 +167,7 @@ try {
       width,
       height,
       ratio,
+      shortcutRatio,
       branchRatio,
       branchText: data.branchText.length,
       bugs: data.bugs,

@@ -1,0 +1,130 @@
+/* Inset key legends for the enamel controls. Keep touch targets unchanged. */
+.key-hint {
+  display: none;
+  user-select: none;
+  pointer-events: none;
+  font:
+    700 12px/1 'Alegreya Sans',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+}
+.mouse-tip {
+  display: block;
+  margin-top: 3px;
+  color: var(--mint);
+  font-size: 14px;
+  font-weight: 700;
+}
+[data-controls='mouse'] body.target #field {
+  cursor: crosshair;
+}
+@media (min-width: 740px) and (min-height: 480px) {
+  [data-controls='mouse'] #context .key-hint,
+  [data-controls='mouse'] .purse .key-hint {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 4px;
+    border-radius: 5px;
+    color: #f5e8cf;
+    background: linear-gradient(#242639, #121427);
+    border: 1px solid #8b8599;
+    box-shadow:
+      0 1px 0 #070811,
+      inset 0 1px 0 #ffffff19;
+    text-shadow: none;
+    flex: none;
+  }
+  [data-controls='mouse'] #context button.primary .key-hint {
+    color: #fff0c4;
+    border-color: #976029;
+    background: linear-gradient(#6f4326, #472531);
+    box-shadow:
+      0 1px 0 #fff3be88,
+      inset 0 1px 1px #200e29a1;
+  }
+  [data-controls='mouse'] #context .dismiss button[data-act='backInfo'] {
+    width: auto;
+    min-width: 44px;
+    padding-inline: 5px;
+    gap: 4px;
+    font:
+      700 15px/1 'Alegreya Sans',
+      sans-serif;
+  }
+  [data-controls='mouse'] #context .purchases button {
+    gap: 6px;
+    padding-inline: 9px;
+  }
+  [data-controls='mouse'] #context .purchases .key-hint {
+    margin-right: 1px;
+  }
+}
+@media (min-width: 930px) and (min-height: 541px) {
+  [data-controls='mouse'] :is(#tools, #front-rail, #kit, #zoom, .transport, #jobs, #dock > .round) .key-hint {
+    display: inline-grid;
+    position: absolute;
+    top: 2px;
+    left: 3px;
+    line-height: 1;
+    color: #f2e5d4;
+    text-shadow:
+      0 1px 2px #050817,
+      0 0 4px #050817;
+  }
+  [data-controls='mouse'] :is(#tools, #front-rail, #zoom, .transport, #jobs) button > .key-hint {
+    z-index: 1;
+  }
+  [data-controls='mouse'] #jobs .key-hint {
+    top: 1px;
+    left: 4px;
+  }
+  [data-controls='mouse'] #zoom .key-hint {
+    top: 1px;
+    left: 2px;
+  }
+  [data-controls='mouse'] #zoom [data-act='map'] .icon {
+    width: 22px;
+    transform: translateX(2px);
+  }
+  [data-controls='mouse'] #dock > .round :is(img, svg) {
+    transform: translateY(-3px);
+  }
+  [data-controls='mouse'] #dock > .round .key-hint {
+    top: auto;
+    bottom: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #131628;
+    color: #f4d994;
+    border: 1px solid #998567;
+    border-radius: 5px;
+    padding: 1px 4px;
+    min-width: 19px;
+    z-index: 2;
+  }
+}
+@media (min-width: 930px) and (max-width: 1080px) and (min-height: 541px) {
+  [data-controls='mouse'] #kit .card kbd {
+    display: block;
+    left: 3px;
+    top: 2px;
+  }
+  [data-controls='mouse'] #kit .match strong:before {
+    left: 11px;
+    top: 2px;
+  }
+}
+@media (max-width: 929px), (max-height: 540px) {
+  .purse .key-hint {
+    display: none !important;
+  }
+  #context .dismiss .key-hint {
+    display: none !important;
+  }
+}
+[data-controls='touch'] #kit .card kbd {
+  display: none;
+}

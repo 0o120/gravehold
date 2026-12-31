@@ -37,7 +37,7 @@ import {
 import { supplyRadius, links, guardCycle, guardCapacity, commandPost, seatName } from './conquest'
 import { activity, interceptLimit, interceptRange } from './intent'
 import { role } from './units'
-import { btn, cost, image, seconds } from './icons'
+import { btn, keyBtn, cost, image, seconds } from './icons'
 
 export type InspectMode = 'stats' | 'details' | 'salvage' | 'mastery' | 'temper' | 'bond' | 'release' | 'fold'
 const amount = (x: number) => Number(x.toFixed(2))
@@ -52,7 +52,7 @@ export function shortfall(m: Match, bone: number) {
 }
 function goldBtn(id: string, title: string, bone: number, m: Match, style = 'primary', block = '') {
   const need = block || shortfall(m, bone)
-  return btn(
+  return keyBtn(
     id,
     title + cost(bone),
     title + ' · ' + bone + ' Bone' + (need ? ' · ' + need : ''),
@@ -308,7 +308,7 @@ function branches(m: Match, u: Unit, head: string, mode: InspectMode, trade: boo
   const refit = s.status === 'wave' && refitSeconds(u) > 0 ? ' · 2s refit' : ''
   return `<section class="panel inspector mastery ${mode === 'mastery' ? '' : mode}" aria-label="${DEFS[u.kind].name} ${mode}">
  ${head}<div class="metrics"><div class="price${blocked ? ' insufficient' : ''}">${trade ? 'Use card ' + (price.slot + 3) : nextLabel(u.level)} · ${cost(price.upgrade)}${refit}</div>${blocked ? '<small class="shortfall" role="status">' + blocked + '</small>' : ''}</div>
- <div class="dismiss">${btn('backInfo', 'Back')}${btn('cancel', '×', 'Close details')}</div>
+ <div class="dismiss">${keyBtn('backInfo', 'Back')}${btn('cancel', '×', 'Close details')}</div>
  <div class="choices">${offers}</div>${isBond ? '<div class="bond-note">' + btn('rites', 'Bell Rites') + '<small>' + changes(m, u, 0) + '<br>One bearer per bell · 7 tiles, 14 during its song</small></div>' : ''}</section>`
 }
 export function inspect(m: Match, u: Unit, ids: number[], order: string, mode: InspectMode, trade = false) {
@@ -420,21 +420,21 @@ export function inspect(m: Match, u: Unit, ids: number[], order: string, mode: I
       )
     if (!d.speed && price.repair)
       actions += s.jobs.some((j) => j.repair === u.id)
-        ? btn('stopRepair', 'Cancel repair')
+        ? keyBtn('stopRepair', 'Cancel repair')
         : goldBtn('repair', 'Repair', price.repair, m, '')
     if (u === m.crypt)
       actions += btn('relics', relicCount(s) ? 'Relic ✦' : 'Relics', 'Inspect or equip relics')
     if (u !== m.crypt && u !== m.hero)
-      actions += btn('salvage', 'Salvage', 'Salvage for ' + price.salvage + ' Bone', 'subtle')
+      actions += keyBtn('salvage', 'Salvage', 'Salvage for ' + price.salvage + ' Bone', 'subtle')
   }
   if (mode === 'stats' && !multi && !price.saving) description = summaryStats(m, u) + description
   if (mode === 'salvage') {
     description = 'Remove ' + d.name + ' and recover ' + cost(price.salvage) + '?'
-    actions = btn('sell', 'Salvage', '', 'danger') + btn('backInfo', 'Keep')
+    actions = keyBtn('sell', 'Salvage', 'Confirm salvage', 'danger') + keyBtn('backInfo', 'Keep')
   }
   if (mode === 'release' && u.bond !== undefined) {
     description = 'Free the ' + BELLS[u.bond].name + ' bell? Return to ★★★★ with no refund.'
-    actions = btn('release', 'Unbind', '', 'danger') + btn('backInfo', 'Keep')
+    actions = btn('release', 'Unbind', '', 'danger') + keyBtn('backInfo', 'Keep')
   }
   const targeting = aimable(u.kind) && friendly && !multi && mode === 'stats'
   const stance =
@@ -471,7 +471,7 @@ export function inspect(m: Match, u: Unit, ids: number[], order: string, mode: I
           ? ['move', 'hold', 'attack', 'rally', 'tactics']
           : ['move', 'hold', 'attack', 'rally']
         )
-          .map((k) => btn(k, k[0].toUpperCase() + k.slice(1), '', stance === k ? 'on' : ''))
+          .map((k) => keyBtn(k, k[0].toUpperCase() + k.slice(1), '', stance === k ? 'on' : ''))
           .join('') +
         '</div>'
       : ''

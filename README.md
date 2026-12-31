@@ -1,6 +1,6 @@
 # Gravehold · The Three Bells
 
-**1.4.1 · Conquest** is a 2.5D strategy game. Explore the cemetery, choose a home and lead a field army against four strongholds. **Survival** keeps the original twelve-wave defense. Both modes run locally in a browser.
+**1.4.2 · Conquest** is a 2.5D strategy game. Explore the cemetery, choose a home and lead a field army against four strongholds. **Survival** keeps the original twelve-wave defense. Both modes run locally in a browser.
 
 **[Play Gravehold in your browser](https://0o120.github.io/gravehold/)** · [Download the offline ZIP](https://0o120.github.io/gravehold/downloads/Gravehold-Portable.zip) · [Conquest](#conquest) · [Survival](#survival) · [Controls](#controls)
 
@@ -80,7 +80,7 @@ A blank seed rolls a fresh map. Use `GH1-S-seed` for Standard (192 × 192) or `G
 - Tap Bone or press **I** to open the [War Table](docs/gameplay/desktop-war-table.png). Play pauses while you compare up to three waves. Select an enemy to see the threats, directions and counters in your hand. A card's Place or Raise button opens a preview. Confirm on the field to pay.
 - Fence and Ballista stay in slots 1 and 2. The other four offer a tower, a troop, support and a wildcard. All 18 rotating blueprints share one pool, including the five former Armory picks. Using one refills only its own slot. **Pin** one card through rerolls. The first roll each wave is free. Extra rolls cost 12, 24, 36, 48 and then 60 Bone.
 - The crypt starts at 2 Bone/s. Each regular kill gives 2, elite kills give 36 and a cleared wave pays 30. Put a Tithe Vault within eight tiles of an outpost diamond for double base income. Old checkpoints convert each unspent Echo into 12 Bone once.
-- Drag a fence or tap both ends. Tap **Line** for either [corner](docs/gameplay/phone-corner.png). The price, length, conflict and route appear before confirmation. The shared corner costs one segment. **Repeat** keeps a permanent card selected. **Orders** pauses the match to find or refund unfinished work in the 24-job queue. Finished segments stay in place.
+- With a mouse, click to build one fence segment or drag and release to build the line. On touch, tap both ends or drag, then confirm. Use **Line** for either [corner](docs/gameplay/phone-corner.png). The preview shows price, length, conflicts and route. The shared corner costs one segment. **Repeat** keeps a permanent card selected. **Orders** pauses the match to find or refund unfinished work in the 24-job queue. Finished segments stay in place.
 - Tap an ally for upgrades and commands. Tap the portrait in its panel for the full breakdown. [Pause → Report](docs/gameplay/phone-report.png) compares actual damage, kills, damage taken, healing, shielding and income. The breakdown includes lost defenders and remains available from the results and Chronicle.
 
 ### Five-star upgrades
@@ -127,6 +127,10 @@ Use site A and skip the lesson to start income. The first two openings below hel
 
 ## Controls
 
+Choose a blueprint, hover over the map and **left-click** a valid location. Knell starts or queues the order immediately. **Shift-click** keeps a preview open for checking cost and range. **Enter** accepts the preview. **Right-click** or **Esc** cancels placement. Clicking the overview zooms in safely. A finger or pen still uses the separate confirmation step, even on a laptop with a mouse.
+
+![A damaged Tithe Vault with keyboard shortcuts for Upgrade, Repair and Salvage](docs/gameplay/desktop-shortcuts.png)
+
 | Action | Desktop | Phone or tablet |
 | --- | --- | --- |
 | Select and order | Click an ally to inspect. Right-click to move or attack. Shift-click an enemy to inspect. Drag a box for troops. | Tap a unit, ground or enemy. Tap again to cycle allies or inspect a focused enemy. Use Squad for group orders. |
@@ -134,20 +138,22 @@ Use site A and skip the lesson to start income. The first two openings below hel
 | Zoom | Wheel over a point or +/− | Pinch or +/− |
 | Whole map and return | M or Map. Return restores the previous view even after Continue. | Map. Tap open ground or a fortress label to zoom in. |
 | Knell | Space or portrait | Portrait or off-screen portrait |
-| Construct | 1–6, click a spot, Build or Enter | Card, tap or drag a ghost, Build or Cancel |
+| Construct | 1–6, then click a spot | Card, tap or drag a ghost, then Build or Raise |
 | Strongholds and scouting | Q | Forts icon and Scout |
 | Forward bases | E | Build → Bases |
-| Formations and orders | G | Squad → Tactics or Forts → Squads |
+| Select troops and give orders | T selects troops, G opens Tactics | Squad → Tactics or Forts → Squads |
 | Save or recall a squad | Shift + 7 / 8 / 9 to save, 7 / 8 / 9 to select | Squads → Save or Select |
 | War Table | I | Tap Bone or Plan |
 | Reroll | F | Roll or the circular arrow |
 | Bell Rites | B | Rites |
-| Promote | U on a selected ally | Inspect and tap its purchase or path |
+| Promote | U to upgrade or open the next choice | Inspect and tap its purchase or path |
+| Repair | R on a damaged building. Press again to cancel. | Repair or Cancel repair |
+| Salvage | Del opens a confirmation. Enter salvages and Esc keeps the ally. | Salvage, then Salvage or Keep |
 | Fence shape | C | Line or Turn |
 | Keep building | R or Repeat | Repeat |
 | Orders | J or Orders | Orders while work is queued |
-| Fence line | Drag or click both ends, then confirm | Drag or tap both ends, then confirm |
-| Ability | Key icon, click to aim, Strike | Key icon, tap to aim, Strike |
+| Fence line | Drag and release, or Shift-click a start and click the end | Drag or tap both ends, then confirm |
+| Ability | X, click to aim, then Enter or Strike | Key icon, tap to aim, Strike |
 | Pause or cancel | P or Escape | Pause or Cancel |
 | Sound | V to mute, Pause → Sound for levels | Speaker or Pause → Sound |
 | Revisit or watch | Chronicle on title screen | Chronicle on title screen |
@@ -158,7 +164,7 @@ Sound starts on interaction. The mixer has separate controls for the master, mus
 
 ## Reproduce the checks
 
-Run `npm.cmd run build` and `npm.cmd run fixtures` first. Generated captures, test reports and release builds stay local. See [development notes](PROGRESS.md) for the 1.4.1 checks. Browser tests use Chrome or Playwright Chromium and WebKit. Install Playwright browsers if needed with `npx.cmd playwright install chromium webkit`. Clip conversion uses FFmpeg.
+Run `npm.cmd run build` and `npm.cmd run fixtures` first. Generated captures, test reports and release builds stay local. See [development notes](PROGRESS.md) for the 1.4.2 checks. Browser tests use Chrome or Playwright Chromium and WebKit. Install Playwright browsers if needed with `npx.cmd playwright install chromium webkit`. Clip conversion uses FFmpeg.
 
 | npm script | Coverage |
 | --- | --- |
@@ -185,6 +191,7 @@ Run `npm.cmd run build` and `npm.cmd run fixtures` first. Generated captures, te
 | `captures`, `clip` | Recreate the screenshots and zoom clip from a played checkpoint |
 | `test:compat` | Version 1.0 save migration, rendering fallback, held controls and refund commands |
 | `test:layout`, `test:all-layouts` | 20 layout and safe-area cases. After `fixtures` and `test:conquest`, run the full set across both modes in Chrome and WebKit, including active construction queues. |
+| `test:desktop` | Mouse placement, interrupted gestures, touch switching, desktop key labels, repair and salvage on Chrome and WebKit |
 | `test:upgrades` | Chrome and WebKit controls, cost, wall, repeat, relic, save and squad checks |
 | `test:walls` | Remote construction and refunds |
 | `test:campaign`, `test:live` | Recreate a complete solo command log, then run in Chrome at 1× for about 15 minutes |

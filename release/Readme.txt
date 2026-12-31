@@ -1,5 +1,5 @@
 GRAVEHOLD   /   THE THREE BELLS
-Version 1.4.1   ·   Conquest   ·   Solo and local teams
+Version 1.4.2   ·   Conquest   ·   Solo and local teams
 
 Extract the entire ZIP and open Gravehold.html in a WebGL browser.
 Chrome and Edge can also run the single HTML file. Keep the audio folder
@@ -47,10 +47,16 @@ stars, a temper at four, then a bell bond at five. B opens Bell Rites.
 You can learn six rites across three branches. Two ranks in a branch
 unlock its bond after wave four. Each bell can crown one ally.
 
-1–6 select a card. Confirm on the ground with Build, Raise or Enter.
-Drag fences or tap endpoints. Line or C cycles straight and corner modes.
-R repeats permanent cards. J manages orders. Space finds Knell. M toggles
-the map. Pinch, scroll or use the zoom buttons. P pauses. Escape cancels.
+1–6 select a card. Click clear ground to build or raise immediately.
+Drag and release to build a fence line. Line or C cycles corner modes.
+Shift-click for a preview. Enter accepts it. Right-click cancels placement.
+On touch, tap or drag and confirm with Build or Raise. Tap both ends
+or drag to mark a fence. R toggles Repeat for permanent cards.
+
+When inspecting an ally, U upgrades and R orders or cancels repairs.
+Del opens salvage. Press Enter to salvage or Escape to keep the ally.
+J manages orders. Space finds Knell. T selects troops. X aims Last Chime.
+M toggles the map. Pinch, scroll or use the zoom buttons. P pauses.
 V toggles sound. Pause includes audio, power, motion, Guide and Report.
 Right-click an enemy to focus it. Shift-click to inspect. On touch, tap a
 focused enemy again to inspect it. Map and Return remember your view

@@ -1,4 +1,5 @@
 import { icon } from './renderer'
+import { globalKeys, localKeys, keycap, keyName } from './shortcuts'
 const defs: Record<string, string> = {
   eclipse:
     '<circle cx="16" cy="16" r="13" fill="#ee895d" stroke="#f6c679"/><circle cx="14" cy="14" r="10" fill="#282234" stroke="#5d3150"/><path d="M21 20l2-6 2 6 5 2-5 1-2 6-2-6-5-1Z" fill="#fff1b6" stroke="none"/>',
@@ -28,8 +29,14 @@ export function image(k: string, portrait = false) {
   if (!urls.has(key)) urls.set(key, icon(k, portrait))
   return '<img draggable="false" alt="" src="' + urls.get(key) + '">'
 }
-export const btn = (id: string, content: string, hint = '', cl = '') =>
-  `<button type="button" data-act="${id}" class="${cl}" title="${hint}" ${hint ? 'aria-label="' + hint + '"' : ''}>${content}</button>`
+export const btn = (id: string, content: string, hint = '', cl = '', key = '') =>
+  `<button type="button" data-act="${id}" class="${cl}" title="${hint}" ${hint ? 'aria-label="' + hint + '"' : ''}${key ? ' aria-keyshortcuts="' + key + '"' : ''}>${key ? keycap(key) : ''}${content}</button>`
+export function keyBtn(id: string, content: string, hint = '', cl = '') {
+  const key = globalKeys[id] ?? localKeys[id]
+  const title =
+    key && hint && !hint.includes('(' + keyName(key) + ')') ? hint + ' (' + keyName(key) + ')' : hint
+  return btn(id, content, title, cl, key)
+}
 export const seconds = (t: number) => Math.ceil(t / 20) + 's'
 /** Keep even a percent-encoded, non-Latin map name on a single line.
  * The copy action always uses the complete canonical code. */

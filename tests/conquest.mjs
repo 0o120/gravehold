@@ -75,7 +75,7 @@ try {
       else await btn.click()
       count++
     }
-    const ground = async (point) => {
+    const ground = async (point, hover = false) => {
       const result = await ev(({ x, y }) => {
         const a = game.a.screen({ x, y })
         a.x = Math.round(a.x)
@@ -89,7 +89,18 @@ try {
       }, point)
       assert(!result.hit, 'Field obstructed ' + JSON.stringify(result))
       if (mobile) await p.touchscreen.tap(result.x, result.y)
+      else if (hover) await p.mouse.move(result.x, result.y)
       else await p.mouse.click(result.x, result.y)
+    }
+    const place = async (point, name, scout = false) => {
+      await ground(point, true)
+      await until(({ x, y }) => game.v.preview?.ok && game.v.preview.x === x && game.v.preview.y === y, point)
+      if (scout) assert(await ev(() => game.v.preview.scout))
+      assert(await ev(() => !game.m.state.jobs.length))
+      await check(name)
+      if (mobile) await control('confirm')
+      else await ground(point)
+      assert(await ev(() => !game.v.building && game.m.state.jobs.length === 1))
     }
     const site = async (kind, min = 3, max = 9) => {
       await navigate()
@@ -229,17 +240,13 @@ try {
       await control('hideTip')
       await control('card1')
       const defense = await site('ballista', 4)
-      await ground(defense)
-      await check('tower')
-      await control('confirm')
+      await place(defense, 'tower')
       await until(() => game.m.state.units.some((t) => t.kind === 'ballista'))
       await control('posts')
       await check('bases')
       await control('place-outpost')
       const outpost = await site('outpost', 5, 11)
-      await ground(outpost)
-      await check('beacon')
-      await control('confirm')
+      await place(outpost, 'beacon')
       await until(() => game.m.state.units.some((t) => t.kind === 'outpost' && t.linked))
       const id = await ev(() => game.m.state.units.find((t) => t.kind === 'outpost').id)
       await navigate()
@@ -348,10 +355,8 @@ try {
       assert(relay)
       await ground(relay)
       await navigate()
-      await ground(relay)
-      await check('relay')
-      assert(await ev(() => game.v.preview.ok && game.v.preview.scout))
-      await control('confirm')
+      assert(await ev(() => !game.a.overview && !game.m.state.jobs.length))
+      await place(relay, 'relay', true)
       assert(await ev(() => game.m.state.jobs[0]?.kind === 'outpost'))
       await control('undo')
       assert(await ev(() => game.m.state.jobs.length === 0))

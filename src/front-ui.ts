@@ -16,7 +16,7 @@ import {
 } from './conquest'
 import { FORTS, compassName, within, squared, POIS, LINK_RANGE, POST_RADIUS } from './frontier'
 import { isTroop, EXPANSION, TOWERS } from './units'
-import { btn, cost, image, html, seconds, mapLabel } from './icons'
+import { btn, keyBtn, cost, image, html, seconds, mapLabel } from './icons'
 import { duration } from './progression'
 
 const header = (text: string, action: string = 'pause') =>
@@ -35,7 +35,7 @@ export const conquestSetup = (n: number, replace = false) =>
 ${replace ? '<p class="replace-note">Starting a new expedition replaces your Conquest checkpoint. Your Survival save is separate.</p>' : ''}
 </div>${btn('venture', replace ? 'Start new Conquest' : 'Explore the map', '', 'wide primary')}`)
 export const surveyShell = () => `<div id="front-banner" class="plate"></div><div id="survey"></div>
-<div id="front-rail">${btn('campaign', image('fort0') + '<small id="claimed"></small>', 'Forts and settlements (Q)')}${btn('posts', image('outpost') + '<small>Build</small>', 'Build a forward base (E)')}</div>
+<div id="front-rail">${keyBtn('campaign', image('fort0') + '<small id="claimed"></small>', 'Forts and settlements (Q)')}${keyBtn('posts', image('outpost') + '<small>Build</small>', 'Build a forward base (E)')}</div>
 <div id="seat-switch"></div>`
 
 function listing(m: Match) {
@@ -753,7 +753,11 @@ export class FieldCommands {
       g.pinned = true
       a.fly(spot, a.build)
       g.hud()
-      this.toast('Toward ' + FORTS[i].name + ' · Confirm or adjust the site')
+      this.toast(
+        'Toward ' +
+          FORTS[i].name +
+          (g.mouseControls ? ' · Enter to build · Shift-click to adjust' : ' · Confirm or adjust the site'),
+      )
       return true
     }
     if (id.startsWith('dispatch')) {

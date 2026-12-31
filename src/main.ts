@@ -11,6 +11,7 @@ import './hand.css'
 import './report.css'
 import './planning.css'
 import './front.css'
+import './shortcuts.css'
 import { frontierWorld } from './frontier'
 import { FieldCommands, surveyShell, conquestSetup } from './front-ui'
 import { warTable, waveHint } from './planning'
@@ -29,7 +30,7 @@ import { SONGS, RELICS, relicCount, specialization } from './progression'
 import { Match, DEFS, type Unit, type Kind, type Payload } from './sim'
 import { Camera, clamp, SIN, type Pose } from './camera'
 import { Renderer, names, sigils, type View } from './renderer'
-import { svg, image, btn, cost, seconds, frame, html, mapLabel } from './icons'
+import { svg, image, btn, keyBtn, cost, seconds, frame, html, mapLabel } from './icons'
 import { input } from './input'
 import { interpolated } from './animation'
 const $ = (id: string) => document.getElementById(id)!
@@ -39,7 +40,7 @@ const ui = $('ui'),
 const navUI =
   btn('z+', '+', 'Zoom in') +
   btn('z−', '−', 'Zoom out') +
-  btn('map', svg('map') + '<small id="mapName">Map</small>', 'Map / Return (M)')
+  keyBtn('map', svg('map') + '<small id="mapName">Map</small>', 'Map / Return (M)')
 const storage = 'gravehold.solo.1',
   conquestStorage = 'gravehold.conquest.1',
   prefs = 'gravehold.settings'
@@ -139,11 +140,12 @@ export class Game {
   wide = true
   short = false
   pinned = false
+  mouseControls = false
   repeat = false
   wallTurn = 0
   wallFrom?: Point
   wallEnd?: Point
-  hover?: Point
+  hover?: Point // CSS pixels, projected after camera movement.
   cardKey = ''
   statusKey = ''
   lastJob = 0
@@ -173,19 +175,6 @@ export class Game {
       if (b) this.action(b.dataset.act!)
     })
     input(this)
-    window.addEventListener('keydown', (e) => {
-      if (
-        e.code === 'KeyV' &&
-        !e.ctrlKey &&
-        !e.altKey &&
-        !e.metaKey &&
-        !e.repeat &&
-        !(e.target instanceof HTMLInputElement)
-      ) {
-        e.preventDefault()
-        this.action('quiet')
-      }
-    })
     if (query.has('stress'))
       this.stress(Number(query.get('stress')), query.has('crowd'), query.has('detail'), query.has('low'))
     else this.title()
@@ -344,13 +333,13 @@ export class Game {
     this.v.selected = [m.hero.id]
     this.count = m.seats
     const h = image('knell', true)
-    ui.innerHTML = `<div class="plate purse">${btn('plan', svg('bone') + '<b id="bone"></b><small id="income"></small>', 'Plan your hand and scout waves (I)')}${btn('crypt', svg('crypt') + '<b id="hp"></b>', 'Heart Crypt · inspect')}</div>
+    ui.innerHTML = `<div class="plate purse">${keyBtn('plan', svg('bone') + '<b id="bone"></b><small id="income"></small>', 'Plan your hand and scout waves (I)')}${btn('crypt', svg('crypt') + '<b id="hp"></b>', 'Heart Crypt · inspect')}</div>
   <div class="plate wave">${btn('wave', '<span id="wave"></span>', 'Wave details and attack routes')}<div class="bells">${names.map((name, i) => btn('bell' + i, svg('bell') + '<small id="bell' + i + '"></small>', name + ' bell')).join('')}</div></div>
-  <div class="transport">${quickMute()}${btn('speed', '1×', 'Game speed')}${btn('pause', svg('pause'), 'Pause (P)')}</div>
+  <div class="transport">${quickMute()}${btn('speed', '1×', 'Game speed')}${keyBtn('pause', svg('pause'), 'Pause (P)')}</div>
   <div id="intel"></div>${nav()}
-  <div id="dock">${btn('hero', h + '<span id="ghost"></span>', 'Find Knell (Space)', 'round portrait')}<div id="kit"></div>
-  ${btn('chime', svg('key') + '<span id="chime"></span>', 'Last Chime · aim', 'round chime')}</div>
-  <div id="chants"></div><div id="tools">${btn('rites', svg('book') + '<small>Rites</small><b hidden></b>', 'Bell Rites (B)')}${btn('squad', svg('squad') + '<small>Squad</small>', 'Select all troops')}${btn('mini', '▦', 'Toggle minimap')}</div>
+  <div id="dock">${keyBtn('hero', h + '<span id="ghost"></span>', 'Find Knell (Space)', 'round portrait')}<div id="kit"></div>
+  ${keyBtn('chime', svg('key') + '<span id="chime"></span>', 'Last Chime · aim', 'round chime')}</div>
+  <div id="chants"></div><div id="tools">${keyBtn('rites', svg('book') + '<small>Rites</small><b hidden></b>', 'Bell Rites (B)')}${keyBtn('squad', svg('squad') + '<small>Squad</small>', 'Select all troops')}${btn('mini', '▦', 'Toggle minimap')}</div>
   <div id="context"></div><div id="jobs"></div>
   <div id="edges">${btn('hero', h + '<span></span>', 'Find Knell', 'round edge portrait')}${btn('threat', '<span></span>', 'Focus incoming attack', 'round edge threat')}</div>
   ${m.state.war ? surveyShell() : ''}<div id="debug"></div>`
@@ -721,12 +710,6 @@ export class Game {
         if (s.tick % 100 === 0 && !s.stress) this.chronicle.recorder.mark(m)
         if (s.status !== before || s.tick - this.lastSave >= 300) this.save()
       }
-      if (this.hover && v.building && !this.pinned && a.z >= 8 && !a.goal) {
-        const p = this.hover
-        this.hover = undefined
-        if (!v.preview || Math.abs(v.preview.x - p.x) > 0.5 || Math.abs(v.preview.y - p.y) > 0.5)
-          this.preview(p)
-      }
       if (v.preview && v.building && s.tick - this.lastJob > 6) {
         this.lastJob = s.tick
         this.preview(this.wallEnd ?? v.preview)
@@ -738,6 +721,12 @@ export class Game {
       dy = held('w') - held('s')
     if (dx || dy) a.pan(dx * elapsed * 0.66, dy * elapsed * 0.66)
     a.update(Math.min(elapsed, 80), interpolated(m.hero, this.dt / 50))
+    // Keep the ghost under a stationary mouse while panning or zooming.
+    // Preview pathfinding runs only when the snapped footprint changes.
+    if (this.hover && v.building && !this.pinned && this.canPlaceHere && !a.goal && !this.paused) {
+      const p = a.ground(this.hover)
+      if (!v.preview || Math.round(p.x - v.preview.x) || Math.round(p.y - v.preview.y)) this.preview(p)
+    }
     this.r.draw(m, v, this.dt / 50)
     if (t - this.lastUI > 115) {
       this.hud()
@@ -828,8 +817,10 @@ export class Game {
     const rewards = relicCount(s)
     ui.querySelector('[data-act=crypt]')!.classList.toggle('pending', rewards > 0)
     const lesson = [
-      'Tap open ground to move Knell.',
-      'Choose the Rib Ballista, mark a spot near the crypt and press Build.',
+      this.mouseControls ? 'Click open ground to move Knell.' : 'Tap open ground to move Knell.',
+      this.mouseControls
+        ? 'Choose the Rib Ballista and click a clear spot near the crypt.'
+        : 'Choose the Rib Ballista, mark a spot near the crypt and press Build.',
       'Select any bell above and confirm a practice ring.',
     ][this.lesson]
     let message = '',
@@ -906,49 +897,28 @@ export class Game {
       const p = v.preview,
         d = DEFS[v.building],
         amount = p?.segments?.length ?? 1,
-        wall = v.building === 'fence'
-      const text = !p
-        ? 'Choose another spot'
-        : p.ok
-          ? (p.scout ? 'Scout with Knell · ' : p.danger ? 'Under attack · ' : '') +
-            (p.bonus ? 'Double yield · ' : '') +
-            (p.deposit ? 'Rich ground · ' : '') +
-            (p.high ? 'High ground · ' : '') +
-            seconds(p.eta) +
-            ' · ' +
-            (wall
-              ? this.wallFrom
-                ? this.wallTurn
-                  ? 'Tap the other corner.'
-                  : 'Tap an end or drag a line.'
-                : this.wallTurn
-                  ? 'Drag across a corner.'
-                  : 'Drag or tap both ends. Tap Line for corners.'
-              : d.description)
-          : '<em>' +
-            (p.conflictIndex !== undefined ? 'Segment ' + (p.conflictIndex + 1) + ' · ' : '') +
-            p.reason +
-            '</em>'
-      content =
-        '<b>' + d.name + (amount > 1 ? ' × ' + amount : '') + ' ' + cost(amount * d.cost) + '</b> ' + text
+        wall = v.building === 'fence',
+        quick = this.mouseControls && !this.pinned
+      const item = d.name + (amount > 1 ? ' × ' + amount : '')
+      content = '<b>' + item + ' ' + cost(amount * d.cost) + '</b> ' + this.placementHint(v.building, quick)
       const canRepeat = BASIC.includes(v.building) || EXPANSION.includes(v.building)
       const held = s.council!.pinned.includes(v.building)
       if (!canRepeat) content = '<small class="type-tag">' + role(v.building) + '</small>' + content
       buttons =
         (wall
-          ? btn(
+          ? keyBtn(
               'turnWall',
               this.wallTurn === 0 ? 'Line' : this.wallTurn === 1 ? 'Turn ↴' : 'Turn ↳',
               'Cycle straight, horizontal first or vertical first (C)',
               this.wallTurn ? 'on' : '',
             )
           : '') +
-        (wall && this.wallFrom ? btn('resetLine', 'Reset', 'Reset fence start') : '') +
+        (wall && this.wallFrom && !quick ? btn('resetLine', 'Reset', 'Reset fence start') : '') +
         (!canRepeat && matches.has(v.building)
-          ? btn('match', 'Upgrade…', 'Find a matching ally and preview a 35% discount', 'match-option')
+          ? keyBtn('match', 'Upgrade…', 'Find a matching ally and preview a 35% discount', 'match-option')
           : '') +
         (canRepeat
-          ? btn(
+          ? keyBtn(
               'repeat',
               svg('refresh') + '<span>Repeat</span>',
               'Keep building (R)',
@@ -960,13 +930,15 @@ export class Game {
               held ? 'Unpin this card' : 'Keep this card through redraws',
               held ? 'on' : '',
             )) +
-        btn(
-          'confirm',
-          p?.ok && p.scout ? 'Scout + build' : d.speed ? 'Raise' : 'Build',
-          'Confirm placement (Enter)',
-          p?.ok ? 'primary' : 'insufficient',
-        ) +
-        btn('cancel', 'Cancel')
+        (quick
+          ? ''
+          : keyBtn(
+              'confirm',
+              p?.ok && p.scout ? 'Scout + build' : d.speed ? 'Raise' : 'Build',
+              'Confirm placement (Enter)',
+              p?.ok ? 'primary' : 'insufficient',
+            )) +
+        keyBtn('cancel', 'Cancel')
     } else if (v.bell >= 0) {
       const b = m.bell(v.bell)
       content =
@@ -980,10 +952,10 @@ export class Game {
         (s.tutorial
           ? 'Practice ring · free'
           : SONGS[v.bell].effect + ' for ' + (rank(s, 2) === 3 ? '20' : '12') + 's · elites resist diversion')
-      buttons = btn('confirm', 'Ring', '', 'primary') + btn('cancel', 'Cancel')
+      buttons = keyBtn('confirm', 'Ring', '', 'primary') + keyBtn('cancel', 'Cancel')
     } else if (v.aim) {
-      content = '<b>Last Chime</b> · Tap to aim the double sweep'
-      buttons = btn('confirm', 'Strike', '', 'primary') + btn('cancel', 'Cancel')
+      content = '<b>Last Chime</b> · ' + (this.mouseControls ? 'Click' : 'Tap') + ' to aim the double sweep'
+      buttons = keyBtn('confirm', 'Strike', '', 'primary') + keyBtn('cancel', 'Cancel')
     }
     const examining = !!(u && this.info && !a.overview && !content)
     document.body.classList.toggle('examining', examining)
@@ -1004,7 +976,7 @@ export class Game {
     html(
       'jobs',
       s.jobs.length
-        ? btn('queue', 'Orders · <span id="remainingJobs"></span>', 'Manage orders (J)') +
+        ? keyBtn('queue', 'Orders · <span id="remainingJobs"></span>', 'Manage orders (J)') +
             btn('undo', '↶', 'Refund the last order or unbuilt line')
         : '',
     )
@@ -1191,7 +1163,6 @@ export class Game {
     v.aim = v.preview = v.building = undefined
     this.field.clearOrder()
     this.tradingFor = 0
-    this.hover = undefined
     this.pinned = false
     this.wallFrom = this.wallEnd = undefined
     this.wallTurn = 0
@@ -1213,6 +1184,101 @@ export class Game {
       v.preview = this.m.previewLine(this.wallFrom, p, this.wallTurn)
     } else if (v.building) v.preview = this.m.preview(v.building, p.x, p.y)
     else if (v.aim) v.aim = p
+  }
+  private placementHint(kind: Kind, quick: boolean) {
+    if (quick && !this.canPlaceHere) return 'Click the map to zoom in.'
+    const p = this.v.preview
+    if (!p) return 'Choose another spot'
+    if (!p.ok) {
+      const where = p.conflictIndex !== undefined ? 'Segment ' + (p.conflictIndex + 1) + ' · ' : ''
+      return '<em>' + where + p.reason + '</em>'
+    }
+    const details =
+      (p.scout ? 'Scout with Knell · ' : p.danger ? 'Under attack · ' : '') +
+      (p.bonus ? 'Double yield · ' : '') +
+      (p.deposit ? 'Rich ground · ' : '') +
+      (p.high ? 'High ground · ' : '') +
+      seconds(p.eta) +
+      ' · '
+    if (kind === 'fence') {
+      if (quick)
+        return (
+          details + (this.wallFrom ? 'Release to build the fence.' : 'Click for one segment or drag a line.')
+        )
+      if (this.mouseControls)
+        return (
+          details + (p.segments ? 'Confirm the line or drag a new one.' : 'Click the end to build the fence.')
+        )
+      if (this.wallFrom)
+        return details + (this.wallTurn ? 'Tap the other corner.' : 'Tap an end or drag a line.')
+      return (
+        details + (this.wallTurn ? 'Drag across a corner.' : 'Drag or tap both ends. Tap Line for corners.')
+      )
+    }
+    const definition = DEFS[kind]
+    const description = details + definition.description
+    if (!quick) return description
+    const verb = p.scout ? 'scout and build' : definition.speed ? 'raise' : 'build'
+    return description + '<span class="mouse-tip">Click to ' + verb + ' · Shift-click to preview</span>'
+  }
+  get canPlaceHere() {
+    return !this.a.overview && this.a.z >= Math.min(12, this.a.build)
+  }
+  zoomToBuild(screen: Point) {
+    const p = this.a.ground(screen)
+    if (p.x < 0 || p.y < 0 || p.x >= this.a.n || p.y >= this.a.n) return
+    this.a.fly(p, this.a.build)
+    this.hover = undefined
+    this.preview(p)
+    this.hud()
+  }
+  cancelStroke() {
+    this.hover = undefined
+    this.wallFrom = this.wallEnd = undefined
+    this.v.preview = undefined
+    this.pinned = false
+    if (this.active && !this.paused) this.hud()
+  }
+  /** Re-sample the release so a frame-old preview cannot place the wrong cell. */
+  drop(screen: Point) {
+    if (!this.v.building || this.paused || this.over || this.review || !this.canPlaceHere) return
+    this.hover = undefined
+    this.pinned = false
+    this.preview(this.a.ground(screen))
+    this.commitPlacement()
+    this.hud()
+  }
+  private commitPlacement() {
+    const v = this.v,
+      p = v.preview,
+      s = this.m.state
+    if (!p || !v.building) return
+    if (!p.ok) {
+      toast(p.reason)
+      this.audio.deny()
+      if (!this.pinned && this.wallFrom) {
+        this.wallFrom = this.wallEnd = undefined
+        v.preview = undefined
+      }
+      return
+    }
+    const accepted =
+      this.wallFrom && this.wallEnd && v.building === 'fence'
+        ? this.send('wall', {
+            x: this.wallFrom.x,
+            y: this.wallFrom.y,
+            endX: this.wallEnd.x,
+            endY: this.wallEnd.y,
+            ...(this.wallTurn ? { turn: this.wallTurn } : {}),
+          })
+        : this.send('build', { kind: v.building, x: p.x, y: p.y })
+    if (accepted) {
+      if (this.repeat && (BASIC.includes(v.building) || EXPANSION.includes(v.building))) {
+        this.pinned = false
+        this.wallFrom = this.wallEnd = this.hover = v.preview = undefined
+        this.lastJob = s.tick
+      } else this.clear()
+    }
   }
   select(ids: number[], details = true) {
     this.clear()
@@ -1454,12 +1520,7 @@ export class Game {
     }
     if (id === 'pause') return this.pause()
     if (this.paused) {
-      if (
-        keyboard ||
-        ['promote', 'refresh', 'turnWall', 'repeat', 'map', 'hero', 'z+', 'z−'].includes(id) ||
-        id.startsWith('card')
-      )
-        return
+      if (keyboard) return
       if (id === 'motion') a.reduced = !a.reduced
       if (id === 'low') {
         v.low = !v.low
@@ -1600,16 +1661,6 @@ export class Game {
       this.clear()
     if (id.startsWith('priority') && u) this.send('priority', { id: u.id, index: Number(id.slice(8)) })
     const trade = u && this.tradingFor === u.id ? { kind: u.kind } : {}
-    if (
-      id === 'promote' &&
-      this.info &&
-      v.selected.length === 1 &&
-      u &&
-      m.owns(u) &&
-      this.inspection === 'stats' &&
-      u.level < 5
-    )
-      id = ['', 'upgrade', 'mastery', 'temper', 'bond'][u.level]
     if (id === 'mastery' && u?.level === 2) this.inspection = 'mastery'
     if (id === 'temper' && u?.level === 3) this.inspection = 'temper'
     if (id === 'bond' && u?.level === 4) this.inspection = 'bond'
@@ -1665,7 +1716,9 @@ export class Game {
       const center = a.overview ? m.hero : a
       if (a.z < Math.min(12, a.build)) a.fly(center, a.build)
       a.follow = false
-      this.preview({ x: center.x + 3, y: center.y })
+      this.preview(
+        keyboard && this.hover && this.canPlaceHere ? a.ground(this.hover) : { x: center.x + 3, y: center.y },
+      )
     }
     if (id.startsWith('bell')) {
       const i = +id.slice(4)
@@ -1689,36 +1742,16 @@ export class Game {
     }
     if (id === 'confirm') {
       if (v.building && v.preview) {
-        if (a.z < Math.min(12, a.build)) {
+        if (!this.canPlaceHere) {
           a.fly(this.wallEnd ?? v.preview, a.build)
           return
         }
-        const p = v.preview
         if (!this.pinned && !keyboard) {
           toast('Tap a spot on the ground first')
           return
         }
-        if (!p.ok) {
-          toast(p.reason)
-          return
-        }
-        const accepted =
-          this.wallFrom && this.wallEnd && v.building === 'fence'
-            ? this.send('wall', {
-                x: this.wallFrom.x,
-                y: this.wallFrom.y,
-                endX: this.wallEnd.x,
-                endY: this.wallEnd.y,
-                ...(this.wallTurn ? { turn: this.wallTurn } : {}),
-              })
-            : this.send('build', { kind: v.building, x: p.x, y: p.y })
-        if (accepted) {
-          if (this.repeat && (BASIC.includes(v.building) || EXPANSION.includes(v.building))) {
-            this.pinned = false
-            this.wallFrom = this.wallEnd = this.hover = v.preview = undefined
-            this.lastJob = s.tick
-          } else this.clear()
-        }
+        if (keyboard && this.hover && !this.pinned) this.preview(a.ground(this.hover))
+        this.commitPlacement()
       } else if (v.aim && this.send('chime', { x: v.aim.x, y: v.aim.y })) this.clear()
       else if (v.bell >= 0 && this.send('bell', { index: v.bell })) this.clear()
     }
