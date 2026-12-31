@@ -4,6 +4,8 @@ import { preview } from 'vite'
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 const dev = process.argv.includes('--dev')
+const conquest = process.argv.includes('--conquest')
+const output = conquest ? 'reports/conquest-layouts.json' : 'reports/layouts.json'
 const server = dev
   ? undefined
   : await preview({ preview: { port: 4269, host: '127.0.0.1', strictPort: true } })
@@ -25,7 +27,7 @@ try {
       game.m.state.bone = 10426
       game.m.state.council.ranks = [2, 2, 2]
     },
-    readFileSync('reports/showcase.json', 'utf8'),
+    readFileSync(conquest ? 'reports/assault-four.json' : 'reports/showcase.json', 'utf8'),
   )
   for (const [width, height, safe] of [
     [1440, 900],
@@ -85,9 +87,37 @@ try {
       }
       g.paused = false
       g.a.fly(g.m.hero, g.a.combat, true, false)
+      if (s.war) {
+        g.select([g.m.hero.id], false)
+        g.hud()
+        check('campaign')
+        g.a.fly(g.m.hero, g.a.fit, false, false)
+        g.hud()
+        check('overview')
+        g.a.fly(g.m.hero, g.a.combat, true, false)
+        g.hud()
+        g.action('posts')
+        g.action('place-outpost')
+        g.hover = undefined
+        g.pinned = true
+        g.v.preview = {
+          x: g.a.x,
+          y: g.a.y,
+          ok: true,
+          scout: true,
+          path: [],
+          route: [],
+          eta: 92,
+          bonus: false,
+          danger: false,
+        }
+        g.hud()
+        check('scout and build')
+        g.action('cancel')
+      }
       const seen = new Set()
       for (const u of s.units)
-        if (u.team === 1 && !seen.has(u.kind)) {
+        if (g.m.owns(u) && !seen.has(u.kind)) {
           seen.add(u.kind)
           const old = { ...u }
           for (const [mode, tier] of [
@@ -151,8 +181,8 @@ try {
     console.log(width, height, safe || '', errors.length, errors.slice(0, 5))
     results.push({ width, height, insets: safe ?? [0, 0, 0, 0], errors })
   }
-  writeFileSync('reports/layouts.json', JSON.stringify(results, null, 2))
-  assert(!results.some((r) => r.errors.length), 'See reports/layouts.json')
+  writeFileSync(output, JSON.stringify(results, null, 2))
+  assert(!results.some((r) => r.errors.length), 'See ' + output)
 } finally {
   await b.close()
   await server?.close()

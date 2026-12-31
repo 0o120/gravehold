@@ -1,12 +1,40 @@
 GRAVEHOLD   /   THE THREE BELLS
-Version 1.3   ·   Bell Rites   ·   Solo game
+Version 1.4   ·   Conquest   ·   Solo and local teams
 
 Extract the entire ZIP and open Gravehold.html in a WebGL browser.
 Chrome and Edge can also run the single HTML file. Keep the audio folder
 beside the game for browsers that need separate media files.
 
+CONQUEST
+Try GC1-S-ivy on Standard or GC1-G-lily on Grand. Select Conquest and Solo.
+Explore on foot or choose a recommended site. Settle to found your Heart.
+After 50 seconds the first wave approaches. Defeat the four commanders
+while at least one Heart stands. Waves keep coming until you win or fall.
+
+Press E or tap Build. Place Lantern Posts within 31 tiles of a linked
+post or Heart. Keep posts 10 tiles apart. Scout + build sends Knell to
+an unexplored site. Follow diamonds for treasure, allies and rich soil.
+Use Bases to warp or select a post or barracks to train an army.
+
+Press Q or tap Forts. Assault opens Plan next post for a suggested site.
+Choose a camp to cut reinforcements or assault the stronghold directly.
+Keep a soldier or Knell inside the 12-tile ward.
+Bring a Grave Engine and Soul Mender. Leave troops guarding your Heart.
+
+Use Squad and Tactics or G for formations, patrols and saved squads.
+Guard intercepts nearby foes and returns. Hold fights from one spot.
+Move travels directly. Attack move fights on the way and guards on arrival.
+Shift + 7, 8 or 9 saves a squad. Press the number alone to select it.
+
+Two to four keepers may share one device. Switch using P1-P4 or Team.
+Everyone has 75 seconds to settle. Any keeper can rebuild a fallen Heart
+for 110 Bone while another stands. All play is local.
+
+SURVIVAL
 Try GH1-S-ivy, Normal and site A. The guided opening holds the first wave.
-For a larger map try GH1-G-lily. Choose Eclipse for a harder siege.
+For a larger map try GH1-G-lily. Hold twelve waves. Eclipse raises difficulty.
+
+BOTH MODES
 
 Tap Bone or press I for the War Table. Inspect the next waves and choose
 counters. The two permanent cards are followed by four rotating choices.
@@ -24,6 +52,7 @@ R repeats permanent cards. J manages orders. Space finds Knell. M toggles
 the map. Pinch, scroll or use the zoom buttons. P pauses. Escape cancels.
 V toggles sound. Pause includes audio, power, motion, Guide and Report.
 
-Sound starts on interaction. Saves, volumes, the Chronicle and the latest
+Sound starts on interaction. Each mode has its own save. Starting a new
+run replaces the checkpoint for that mode. Saves, volumes and the latest
 replay stay in the browser. Reopen the same file in the same browser.
 Renaming the file, moving it or changing device can change the save location.

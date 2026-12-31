@@ -52,6 +52,14 @@ assert.ok(
 assert.ok(active.state.units.filter((u) => isTroop(u.kind)).length >= 4)
 assert.ok(active.state.units.some((u) => u.bond !== undefined))
 save('showcase', active)
+// The Reaper in the combat screenshot has only 20 HP and can die
+// while the upgrade flow is running. Test issuing orders to the four
+// living soldiers at the start of the same wave.
+const replay = active.history()
+const tick = active.state.waveStart
+const company = Match.replay({ ...replay, tick, log: replay.log.filter((c) => c.tick <= tick) })
+assert(company.state.units.filter((u) => u.hp > 0 && isTroop(u.kind)).length >= 4)
+save('wave-eight-opening', company)
 save('chime', showcase(false, true))
 save('preloss', ending(false))
 save('prewin', ending(true))

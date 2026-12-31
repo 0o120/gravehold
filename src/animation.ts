@@ -1,4 +1,4 @@
-import { duration, interval } from './progression'
+import { jobDuration, interval } from './progression'
 import { CHIME, DEFS, type Job, type Kind, type Unit } from './sim'
 
 // Atlas indices encode clips separately so a company marching in from a
@@ -15,7 +15,15 @@ const idleCount = (k: string) => {
 }
 export function atlasClip(k: string, index: number) {
   const d = DEFS[k as Kind]
-  if (!d || k === 'fence') return { base: 0, count: k.startsWith('bell') ? 4 : 1, pose: (i: number) => i }
+  if (!d || k === 'fence')
+    return {
+      base: 0,
+      count:
+        k.startsWith('bell') || k.startsWith('fort') || k === 'camp' || k === 'relicShrine' || k === 'arch'
+          ? 4
+          : 1,
+      pose: (i: number) => i,
+    }
   if (index >= BLINK) return { base: BLINK, count: 1, pose: () => 11 }
   if (index >= STRIKE)
     return { base: STRIKE, count: ATTACK_SAMPLES, pose: (i: number) => 12 + (i * 4) / ATTACK_SAMPLES }
@@ -48,7 +56,7 @@ export function frameFor(
     if (release < reset) return strike(0.5 + (0.5 * release) / reset)
   }
   if (job?.progress) {
-    const length = duration(state, job.kind, !!job.repair)
+    const length = jobDuration(state, job)
     const cycle = length / Math.max(1, Math.round(length / 10))
     return strike(((job.progress - 1 + alpha) / cycle + 0.45) % 1)
   }

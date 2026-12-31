@@ -2,17 +2,20 @@ import { preview } from 'vite'
 import { chromium } from 'playwright'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { strict as assert } from 'node:assert'
-const server = await preview({ preview: { port: 4277, host: '127.0.0.1', strictPort: true } })
+const conquest = process.argv.includes('--conquest')
+const port = conquest ? 4334 : 4277
+const output = conquest ? 'reports/live-conquest' : 'reports/live'
+const server = await preview({ preview: { port, host: '127.0.0.1', strictPort: true } })
 const browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch())
-const source = readFileSync('reports/campaign.json', 'utf8')
+const source = readFileSync(conquest ? 'reports/conquest-demo.json' : 'reports/campaign.json', 'utf8')
 const plan = JSON.parse(source)
 const progress = { code: plan.code, waves: [], errors: [], timing: {}, verified: false }
 const timings = [],
   ticks = []
 function persist() {
-  writeFileSync('reports/live.json', JSON.stringify(progress, null, 2))
+  writeFileSync(output + '.json', JSON.stringify(progress, null, 2))
 }
-mkdirSync('reports/live', { recursive: true })
+mkdirSync(output, { recursive: true })
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
   page.on('console', (e) => {
@@ -21,34 +24,38 @@ try {
   page.on('pageerror', (e) => {
     progress.errors.push(e.message)
   })
-  await page.goto('http://127.0.0.1:4277/?test')
+  await page.goto('http://127.0.0.1:' + port + '/?test')
   await page.waitForFunction(() => !!window.game)
   await page.fill('#seed', plan.code)
   await page.locator('#learn').uncheck()
-  await page.locator('[data-act=new]').click()
+  await page.locator(conquest ? '[data-act=conquest]' : '[data-act=new]').click()
   await page.waitForFunction(
     () => game.audio.mix.stats.cues > 0 && game.audio.mix.stats.playing === 'vespers',
   )
   await page.waitForTimeout(700)
-  await page.evaluate((log) => {
-    game.action('begin')
-    let index = 0
-    const m = game.m,
-      step = m.step.bind(m)
-    m.step = () => {
-      while (log[index]?.tick === m.state.tick) {
-        const c = log[index++],
-          error = m.apply(c)
-        if (error) {
-          game.pause()
-          throw Error(error)
+  await page.evaluate(
+    ({ log, conquest }) => {
+      game.action(conquest ? 'venture' : 'begin')
+      let index = 0
+      const m = game.m,
+        step = m.step.bind(m)
+      m.step = () => {
+        while (log[index]?.tick === m.state.tick) {
+          const c = log[index++],
+            error = m.apply(c)
+          if (error) {
+            game.pause()
+            throw Error(error)
+          }
         }
+        step()
+        if (conquest && m.state.tick === 140) game.a.fly(m.hero, game.a.combat, true)
       }
-      step()
-    }
-    game.metrics.frames.length = 0
-    game.metrics.ticks.length = 0
-  }, plan.log)
+      game.metrics.frames.length = 0
+      game.metrics.ticks.length = 0
+    },
+    { log: plan.log, conquest },
+  )
   const start = Date.now()
   let lastTick = 0,
     stuck = 0,
@@ -62,6 +69,10 @@ try {
       return {
         tick: s.tick,
         wave: s.wave,
+        forts: s.war?.captured.filter(Boolean).length,
+        sites: s.war?.secured.filter(Boolean).length,
+        posts: s.units.filter((u) => u.kind === 'outpost' && u.linked).length,
+        assaults: s.war?.captured.some((v, i) => !v && m.assaulting(i)),
         status: s.status,
         bone: s.bone,
         rites: s.council.ranks,
@@ -103,9 +114,13 @@ try {
       )
       progress.waves.push(current)
     }
+    if (conquest && state.assaults && !screens.has('keep' + state.forts)) {
+      screens.add('keep' + state.forts)
+      await page.screenshot({ path: output + '/keep-' + state.forts + '.png' })
+    }
     if (state.status === 'wave' && state.visible >= 3 && !screens.has(state.wave)) {
       screens.add(state.wave)
-      await page.screenshot({ path: 'reports/live/wave-' + state.wave + '.png' })
+      await page.screenshot({ path: output + '/wave-' + state.wave + '.png' })
     }
     persist()
     assert.equal(state.speed, 1)
@@ -133,11 +148,14 @@ try {
     }
   }
   progress.timing = { frames: dist(timings), ticks: dist(ticks) }
-  await page.screenshot({ path: 'reports/live/victory.png' })
-  if (result !== source) writeFileSync('reports/live-actual.json', result)
+  await page.screenshot({ path: output + '/victory.png' })
+  if (result !== source) writeFileSync(output + '-actual.json', result)
   progress.verified = result === source
   const used = progress.current.audio.played
-  assert(used.horn && used.moon && used.thorn && used.ember && used.bolt && used.mortar)
+  if (conquest) {
+    assert.equal(progress.current.forts, 4)
+    assert(progress.current.posts > 0 && progress.current.sites > 0 && used.horn && used.chime && used.mortar)
+  } else assert(used.horn && used.moon && used.thorn && used.ember && used.bolt && used.mortar)
   assert.equal(progress.current.audio.name, 'triumph')
   persist()
   assert(progress.verified, 'Browser outcome differs from headless campaign')

@@ -1,35 +1,38 @@
-# Gravehold 1.3 · Bell Rites
+# Gravehold 1.4 · Conquest
 
-## Player changes
+## Playable build
 
-- One six-card hand replaces the two build pages. Fence and Ballista stay, with four offers drawn from 18 rotating blueprints. A full draw always offers a tower, a troop and support. A separate random stream keeps rerolls independent of marching enemies.
-- Bone pays for construction, repairs, rolls, rites and promotions. Unspent Echo converts once at 12 Bone each. Three previous save generations have replay fixtures. The conversion and start of contribution tracking are logged commands.
-- The [War Table](docs/gameplay/desktop-war-table.png) previews up to three waves. Pin a card, reroll or compare counters while time is stopped. [Matching cards](docs/gameplay/phone-trade.png) can be exchanged for a 35% discount. A new placement is still available instead.
-- Every defender has five possible stars. The third star grants a mastery, the fourth grants a temper, and the fifth binds an available bell. Six [rites](docs/gameplay/desktop-rites.png) can be learned across nine choices. The three bearers have distinct auras. A matching song doubles the radius. A normal ring also grants its global song.
-- New illustrations cover Cinder Pyre, Dirge Organ, Soul Lens, Raven Roost, Pale Hexer, Veil Reaper, Dusk Rider, Waystone and Sun Bulwark. Every character now has 24 idle, 24 movement and 24 attack poses. Combat cues come from the local sound bank.
-- Eclipse is opt-in. Dawn Heralds protect nearby ordinary troops. Divert or mark them, or set towers to Banner. The map code is shared between both difficulties.
-- Fences support straight lines and either corner. Cancelling a queued card restores the hand when possible without overwriting a new draw or removing an entire role. Refunds only cover unfinished work.
-- [Battle reports](docs/gameplay/phone-report.png) attribute kills, actual damage, damage taken, healing, shields and passive income. They include dead defenders and delayed hits. Reports are available in Pause, the results and the Chronicle. The last stand remains replayable.
+Both [Conquest and Survival](README.md#play) run on desktop and mobile browsers. Conquest adds free settlement, protected survey time, team sight, supply chains, field recruitment, patrol camps and four commanders. Keepers can share one device. There is no online service. [Simulation notes](docs/conquest.md) describe authority, replay and ownership.
 
-## Verification
+Try `GC1-S-ivy` or `GC1-G-lily`. Choose Ridge, defend the Heart, then open **Forts → Assault → Plan next post**. The preview can be canceled without paying. Both manual placement and **Scout + build** use the same reachability and footprint checks. Each mode has its own browser checkpoint.
 
-The [test commands](README.md#reproduce-the-checks) generate detailed reports under `reports/` and screenshots under `captures/`. Only selected gameplay images are checked in.
+## Playtests
 
-- The normal-speed Chrome campaign ran 135 commands and 18,563 ticks on Grand lily with audio. All 899 invaders fell across 12 waves, 573 were diverted and the run finished in 928.18 seconds. It matched the independent headless outcome byte for byte with no missed simulation ticks. Median and p95 frames took 16.7 and 16.8 ms. This campaign used the new economy, renderer and reports. The Eclipse option, minor HUD refinements and paused-terrain refresh were checked separately afterward.
-- A separate Eclipse victory on Standard lily lasted 925.45 simulated seconds with nine matching promotions and exact replay. Six approaches across 96 Normal runs and five across 80 Eclipse runs compared both starting sites, both map sizes and four seeds. The upgraded Ballista-only plan won 16/16 on Normal and 1/16 on Eclipse. The troop-heavy strategy won 16/16 and 13/16. These scripted policies do not estimate human win rates.
-- The map sweep verified two starts per seed across 500 Standard and 500 Grand seeds with no route failures or fallbacks. 216 wall orders built 2,520 segments. Tests also covered 8,000 mixed-role draws and single-slot replacements, 44 mastery choices through five stars, charge and ward interactions, outpost income, refunds and save migration.
-- Chromium and Windows WebKit exercised mouse and touch flows through selection, orders, a matching card, rites, unbinding, reports, replay-safe reload, difficulty selection, Retry and Banner targeting. See 15 layout cases, Chromium contrast and WebKit contrast. Unavailable upgrade labels and prices measured at least 7.11 to 1 against the darker purchase treatment.
-- Sound tests include nonzero master output and a silent mute. Windows WebKit uses the media-element fallback. Offline checks include a saved pin, a paused reload and terrain readiness. All 55 files in the portable package were verified against their source files.
-- The ten sustained stress cases used the full troop and tower roster with sound, on a Windows PC with a Ryzen 9 3900X and GeForce RTX 3080. The 2,500-enemy individual-sprite case averaged 59.79 FPS with a 16.8 ms p95 frame and 7.3 ms p95 simulation tick. No case missed a simulation tick. The low-power phone viewport averaged 59.97 FPS on that same computer.
+| Test | Result |
+| --- | --- |
+| Conquest, Chrome at 1× | Standard ivy, four commanders, 15 linked posts, 128 kills, 113 commands and 7,956 ticks. Victory in 397.8 game seconds. |
+| Survival, Chrome at 1× | Grand lily, all 12 waves, 899 kills, 20 bells, 120 commands and 18,483 ticks. Victory in 924.15 game seconds. |
+| Command replays | Both complete browser runs matched the independently simulated final states byte for byte. Both reached victory music, with no missed simulation ticks. |
+| Conquest simulation | 24 victories in 24 runs across Standard and Grand, Normal and Eclipse, one to four keepers. Two undefended controls lost. Resuming from a forward-base checkpoint produced the same outcome. |
+| Free settlement | 400 distant locations on 100 maps, each with a nearby legal defense and a legal forward post suggestion. Both custom-start solo campaigns won. |
+| Maps | 1,000 Conquest seeds, 4,000 simultaneous-start claims across the sweep, 9,000 bridge decks and all required routes. Minimum buildable share was 63.16% on Standard and 66.26% on Grand. A separate 1,000-seed Survival sweep had no fallbacks. |
+| Controls | 88 Conquest interactions per layout in five Chrome and two Windows WebKit viewports. Each mode passed 15 layout and safe-area cases. Upgrade text contrast was at least 7.11 to 1 in the tested unavailable states. |
+| Compatibility | Four previous save generations replayed. Checked migration, the worker fallback, audio levels and mute, continued play after interruption, both offline saves and all 56 portable ZIP files. |
+| Art and construction | Checked moving bounds for 35 sprites, 17 new designs, 52 mastery and temper choices, 8,000 hand tests and 216 completed wall orders with 2,520 segments. |
 
-## Rendering
+The 176 Survival trials compared fixed strategies on the same sites. The troop-heavy policy won 16 of 16 on each difficulty. A policy confined to upgraded Ballistas won 16 of 16 on Normal and zero on Eclipse. The scripted players make decisions once per game second. These figures describe those policies only.
 
-A separate worker paints terrain from a copy of the static map. Late replies from previous maps are discarded. The main thread has a fallback for browsers without the required worker APIs. The paused Continue screen refreshes as tiles arrive without advancing gameplay. The sprite worker prepares a directional preview sheet and tighter per-clip bounds. The overview uses its existing painted silhouettes until more detail is needed.
+## Issues resolved during playtesting
 
-Compared with the initial mixed-roster run, peak sprite memory in the detailed 2,500-enemy scene fell from 132.23 to 106.99 MiB. In rapid map travel the worst measured frame fell from 83.4 to 33.3 ms. Repeated cold starts can still hitch while the map, textures and UI load. Atlas budgets are soft limits and visible clips may temporarily exceed them.
+- A passing teammate could erase a valid settlement. The builder now waits until the crossing is clear. An ally cannot order a move ending on the reserved lot.
+- In a dense base, all immediate training exits could be occupied. Recruiting now searches additional reachable rings. A lost supply link pauses paid training and automatic guards until the base reconnects.
+- A guard hit by a distant archer could lose the attacker's identity. Arrows and area attacks now preserve their source. Guards respond within a limited range, return afterward and respect Hold. Marching siege engines enter a closed ward and prioritize its commander.
+- An early planner could select riverbank sites inside a previous post's exclusion radius. The helper checks spacing, reachability and reserved cells, with a separate transaction on confirmation.
+- A ground tap could fire a second click on newly opened controls. The field now handles that touch once. Keeper-switch buttons stay mounted as their timer changes.
+- A teammate's redraw could invalidate a refund and a bond could lock another keeper out. Both checks now use keeper ownership.
 
-## Handoff
+## Performance and limits
 
-The playable build is in `dist`. [Live game](https://0o120.github.io/gravehold/), [portable ZIP](https://0o120.github.io/gravehold/downloads/Gravehold-Portable.zip), [README](README.md) and [gameplay captures](docs/gameplay/) use the new system. Everything needed for play is local. Simulation, camera, rendering and audio remain separate. No account, hosted service or online multiplayer is required or included.
+See [the performance report](docs/performance.md) for sustained loads, camera travel, cache measurements and cold startup. Test output stays in `reports`. [Gameplay screenshots](docs/gameplay/) come from played checkpoints. Run `npm.cmd run test:conquest` before `npm.cmd run conquest:captures` or `npm.cmd run conquest:clip`.
 
-Physical iOS and Android hardware was unavailable. The next useful device checks are sustained frame timing, safe-area rotation, thermal behavior, audio routing and interruption recovery on real hardware. Use the trusted-network steps in the README. Browser emulation shares this PC's CPU and GPU.
+Physical phones were unavailable. The next useful checks are a full match on iOS Safari and Android Chrome, with rotation, thermal load, backgrounding and audio interruption. For future network play, a host still needs to validate sessions, sequence commands, filter hidden information and handle reconnection.

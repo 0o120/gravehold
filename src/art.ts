@@ -2,6 +2,23 @@
 // in hundredths of a tile, relative to the footprint's forward contact point.
 type Paint = string | CanvasGradient
 const sizes: Record<string, [number, number]> = {
+  outpost: [260, 360],
+  barracks: [352, 390],
+  mender: [300, 262],
+  siege: [320, 322],
+  sapper: [344, 238],
+  acolyte: [306, 252],
+  inquisitor: [412, 365],
+  colossus: [516, 390],
+  fort0: [704, 690],
+  fort1: [704, 785],
+  fort2: [704, 705],
+  fort3: [704, 794],
+  camp: [311, 260],
+  hamlet: [310, 275],
+  relicShrine: [260, 287],
+  cache: [190, 168],
+  arch: [306, 248],
   pyre: [246, 344],
   organ: [246, 336],
   lens: [250, 329],
@@ -624,7 +641,7 @@ function roof(cx: number, top: number, w0: number, w1: number, h: number, drift 
         down(
           y - 4,
           h / rows + 6,
-          variation ? [colors[0], colors[2], colors[1]] : [colors[4], colors[3], colors[2]],
+          variation ? [colors[0], colors[2], colors[1]] : [colors[4] ?? colors[0], colors[3], colors[2]],
         ),
         2.7,
         '#231936',
@@ -754,6 +771,43 @@ export function drawPiece(ctx: CanvasRenderingContext2D, kind: string, dir: numb
       break
     case 'bulwark':
       sunBulwark(dir, frame)
+      break
+    case 'outpost':
+      watchLamp(frame)
+      break
+    case 'barracks':
+      boneHall(frame)
+      break
+    case 'mender':
+      healer(dir, frame, false)
+      break
+    case 'acolyte':
+      healer(dir, frame, true)
+      break
+    case 'siege':
+      thrower(dir, frame)
+      break
+    case 'sapper':
+      hammerman(dir, frame, false)
+      break
+    case 'colossus':
+      hammerman(dir, frame, true)
+      break
+    case 'inquisitor':
+      inquisitor(dir, frame)
+      break
+    case 'fort0':
+    case 'fort1':
+    case 'fort2':
+    case 'fort3':
+      stronghold(Number(kind[4]), frame)
+      break
+    case 'camp':
+    case 'hamlet':
+    case 'cache':
+    case 'arch':
+    case 'relicShrine':
+      landmark(kind, frame)
       break
     case 'herald':
       dawnHerald(dir, frame)
@@ -2254,4 +2308,401 @@ function dawnHerald(d: number, f: number) {
   if (hit) gleam(51, -66, hit * 16, '#ffcb83')
   end()
   end()
+}
+
+// Lantern light marks a field base. Its swinging cage is readable even
+// after the surrounding masonry has been reduced to a few pixels.
+function watchLamp(f: number) {
+  const wobble = Math.sin(motion(f).phase)
+  base(99, 0, 58)
+  base(76, -29, 60, true)
+  for (const s of [-1, 1]) {
+    move(s * 41, -66, s * 0.12)
+    pillar(0, 0, 41, 122)
+    end()
+  }
+  p('M-20 -77L-31 -169H31L20 -77L0 -49Z', across(-30, 60, purple), 4)
+  l('M-15 -89L0 -71L15 -89', '#e8ac52', 5)
+  skull(-1, -119, 0.58, false, true)
+  box(-79, -198, 158, 27, 8, across(-79, 158, stone), 5)
+  box(-72, -186, 144, 10, 4, across(-72, 144, gold), 3)
+  move(0, -242, 0.04 * wobble)
+  oval(0, 0, 53, 57, '#143e51', 8)
+  oval(0, 0, 46, 51, across(-44, 88, ['#136966', '#53fdca', '#299f99']), 3)
+  for (const x of [-31, 30]) l('M' + x + ' -42v85', ink, 6)
+  fire(0, 38, f, 1.15)
+  gleam(1, 1, 15 + wobble * 4, '#f2ffdb')
+  glow(0, 0, 85, '#72ffcc66')
+  end()
+  p('M-75 -268L-30 -310L0 -331L32 -310L75 -268L28 -279L0 -269L-25 -279Z', across(-72, 144, purple), 6)
+  l('M-62 -274L-24 -284L0 -276L28 -284L62 -274', across(-61, 122, gold), 6)
+  oval(0, -327, 13, 13, across(-13, 26, gold), 3)
+  for (const s of [-1, 1]) {
+    move(74 * s, -168, 0.1 * wobble, s, 1)
+    p('M0 -17L24 -6V59L8 45L0 51Z', down(-20, 74, ['#248077', '#13394c']), 4)
+    l('M9 0V34', mint, 3)
+    end()
+  }
+}
+function boneHall(f: number) {
+  base(149, 0, 62, true)
+  box(-131, -231, 262, 172, 9, across(-140, 280, stone), 7)
+  for (const side of [-1, 1]) {
+    pillar(side * 122, -47, 48, 192)
+    lancet(side * 85, -107, 40, 92, true)
+    fire(side * 119, -225, f + side + 2, 0.8)
+  }
+  roof(0, -294, 143, 294, 89)
+  l('M-143 -202H142', across(-142, 284, gold), 8)
+  box(-62, -194, 124, 142, 5, across(-62, 124, stone), 6)
+  p(
+    'M-54 -59V-113Q-55 -187 0 -191Q54 -182 54 -110V-59Z',
+    down(-186, 130, ['#331f39', '#504365', '#283146']),
+    6,
+  )
+  for (const x of [-31, -10, 10, 31]) l('M' + x + ' -159V-93', across(-35, 70, steel), 5)
+  for (const s of [-1, 1]) {
+    move(0, -207, s * 0.67, 1.28)
+    box(-5, -111, 10, 171, 3, across(-5, 10, bone), 4)
+    p('M-14 -90L0 -139L14 -90L0 -99Z', across(-14, 28, steel), 4)
+    box(-9, -83, 18, 14, 2, across(-9, 18, gold), 3)
+    end()
+  }
+  skull(0, -210, 1.26, false, true)
+  stair(0, 0, 129)
+}
+
+function healer(d: number, f: number, enemy: boolean) {
+  const { phase, hit, wind, walk, blend } = motion(f)
+  const cloak = enemy
+    ? ['#862331', '#f7c759', '#d8562e', '#74253f']
+    : ['#192843', '#75e9bb', '#347578', '#263452']
+  const light = enemy ? '#ffcb65' : mint
+  const rear = d >= 5
+  move(0, -7, 0, mirror(d), 1)
+  for (const side of [-1, 1]) footstep(side, phase, walk, !enemy, d)
+  move(blend(0, -3, 6, 4), 3 * Math.sin(phase) - 5 * wind, blend(0.02, -0.13, 0.1, 0.03))
+  p('M-24 -86L-43 -15L-10 -5L0 -13L14 -4L43 -18L23 -89Z', across(-45, 90, cloak), 5)
+  l('M-33 -22L-10 -15L0 -24L14 -14L34 -22', across(-39, 78, gold), 4)
+  p('M-11 -88H10L9 -49L0 -28L-10 -50Z', across(-10, 20, bone), 3)
+  move(-3, -106, 0.05 * Math.cos(phase))
+  p('M-36 26Q-62 -13 -8 -57L9 -66L12 -53Q50 -24 36 20L21 39Z', across(-39, 78, cloak), 5)
+  if (!rear) {
+    oval(3, 2, 32, 32, ink, 4, '#efd0a0')
+    if (enemy) {
+      p('M-19 -9L25 -9L21 19L2 27L-15 18Z', across(-17, 40, bone), 3)
+      l('M-12 0L-4 3M11 3L19 0', '#69223a', 4)
+      sunEmblem(4, -18, 0.36)
+    } else {
+      skull(3, 3, 0.72, false, true)
+      p('M-18 -16L-8 -33L1 -23L13 -40L19 -16Z', across(-17, 35, gold), 3)
+    }
+  } else l('M-15 -24L-1 -4L8 -18', light, 3)
+  end()
+  gauntlet(-24, -54 + Math.cos(phase) * 4)
+  move(blend(39, 21, 56, 50), blend(-57, -77, -67, -55), blend(0.1, -0.39, 0.43, 0.23))
+  box(-5, -79, 10, 115, 2, across(-5, 10, enemy ? gold : bone), 4)
+  if (enemy) sunEmblem(0, -88, 0.83)
+  else {
+    p('M-23 -94L-8 -91L0 -108L8 -91L24 -93L12 -79L14 -63L0 -71L-13 -63L-11 -79Z', across(-24, 48, gold), 4)
+    oval(0, -85, 13, 15, '#68eebe', 3)
+    l('M-7 -85H7M0 -93V-77', pearl, 4)
+  }
+  glow(0, -86, 27 + wind * 14, light + '8f')
+  gleam(3, -86, 5 + hit * 18)
+  gauntlet(0, 0)
+  end()
+  end()
+  end()
+}
+function thrower(d: number, f: number) {
+  const { walk, phase, blend, hit } = motion(f)
+  move(0, -4, 0, mirror(d), 1)
+  const axle = (x: number, y: number, near: boolean) => {
+    move(x, y, 0, near ? 0.9 : 0.68, 1)
+    oval(0, 0, 34, 36, across(-32, 66, stone), 5)
+    oval(0, 0, 26, 27, '#32283d', 3, '#ce9754')
+    move(0, 0, walk ? phase : 0)
+    for (let i = 0; i < 4; i++) {
+      c.rotate(Math.PI / 4)
+      l('M0 -24V24', '#b7a1ad', 6)
+    }
+    end()
+    oval(0, 0, 11, 11, across(-11, 22, gold), 4)
+    end()
+  }
+  axle(-55, -78, false)
+  axle(63, -77, false)
+  move(0, Math.cos(phase * 2) * (walk ? 3 : 1))
+  box(-90, -99, 179, 38, 6, down(-99, 38, ['#be8660', '#6c4754', '#402c41']), 5)
+  l('M-79 -89H80', '#ffe6a6', 3)
+  for (const i of [-1, 1]) {
+    move(i * 38, -74, i * 0.53)
+    box(-10, -105, 20, 107, 3, across(-10, 20, bone), 5)
+    end()
+  }
+  move(-2, -148, blend(-0.32, -0.64, 1.02, 0.56))
+  box(-118, -10, 207, 20, 7, across(-115, 208, ['#6d3857', '#b5a5b0', '#5c4571']), 5)
+  box(-132, -20, 42, 39, 9, across(-128, 40, gold), 4)
+  box(64, -17, 31, 58, 7, across(60, 35, purple), 4)
+  if (hit < 0.73) skull(78, -25, 0.72, false, true)
+  l('M-64 0H56', mint, 3)
+  end()
+  oval(0, -146, 16, 17, across(-15, 30, gold), 4)
+  skull(-8, -81, 0.7)
+  end()
+  axle(-61, -38, true)
+  axle(61, -38, true)
+  end()
+}
+function hammerman(d: number, f: number, big: boolean) {
+  const { phase, walk, hit, wind, blend } = motion(f)
+  const rear = d >= 5,
+    scale = big ? 1.53 : 1
+  move(0, -6, 0, mirror(d) * scale, scale)
+  for (const side of [-1, 1]) footstep(side, phase, walk, false, d)
+  move(blend(0, -7, 9, 4), wind * 4 + Math.cos(phase) * (walk ? 3 : 1.9), blend(0.03, -0.08, 0.14, 0.05))
+  const hot = ['#dd6a29', '#fff388', '#f17218', '#95162d']
+  const edge = ['#4a4053', '#ab9b99', '#756177', '#3e344d']
+  if (big)
+    for (const i of [-1, 1]) {
+      box(27 * i - 11, -147, 22, 107, 5, across(27 * i - 11, 22, edge), 5)
+      fire(27 * i, -142, f + i + 1, 0.58, true)
+    }
+  p('M-34 -104H30L41 -37L-1 -16L-35 -34Z', across(-36, 75, big ? edge : red), 5)
+  for (const i of [-1, 1]) {
+    move(i * 36, -75, i * 0.27)
+    box(-18, -19, 36, 40, 10, across(-18, 36, edge), 4)
+    l('M-16 -1H16', '#ff9d45', 5)
+    end()
+  }
+  if (big) {
+    box(-21, -65, 42, 35, 7, down(-61, 33, hot), 4)
+    l('M-12 -60V-36M0 -60V-35M12 -60V-36', ink, 5)
+    box(-32, -142, 64, 65, 12, across(-33, 65, edge), 5)
+    l('M-22 -111H22', ink, 14)
+    if (!rear) {
+      l('M-20 -111L-8 -108M6 -108L19 -111', '#ffdf59', 5)
+      glow(0, -107, 46, '#ff7e2878')
+      p('M-16 -99H19L10 -78H-6Z', across(-12, 32, steel), 3)
+    }
+    p('M-41 -157L-17 -135L0 -161L15 -133L40 -155L28 -121H-26Z', across(-41, 82, gold), 4)
+  } else {
+    helmet(d)
+    p(
+      'M-36 -103Q-30 -146 4 -139Q37 -138 35 -104Z',
+      across(-35, 70, ['#aa3817', '#ffcb4d', '#e07418', '#813222']),
+      4,
+    )
+    box(-42, -106, 84, 11, 4, across(-42, 85, gold), 3)
+    oval(1, -114, 12, 12, '#ff9731', 3)
+    if (!rear) gleam(1, -114, 9)
+  }
+  gauntlet(-37, -51)
+  move(blend(39, 9, 37, 35), blend(-55, -76, -60, -55), blend(0.38, -0.87, 1.46, 1.03))
+  box(-6, -89, 12, 123, 3, across(-6, 12, bone), 4)
+  box(-36, -106, 72, 38, 6, across(-36, 72, edge), 5)
+  for (const i of [-1, 1]) box(i * 35 - 6, -109, 13, 43, 4, across(i * 35 - 6, 12, gold), 3)
+  box(-14, -100, 28, 26, 5, across(-14, 28, hot), 3)
+  l('M-9 -87H8', pearl, 4)
+  if (hit) gleam(3, -87, hit * 20)
+  gauntlet(0, 0)
+  end()
+  end()
+  end()
+}
+function inquisitor(d: number, f: number) {
+  const rear = d >= 5,
+    { phase, wind, hit, blend } = motion(f)
+  move(blend(0, -7, 8, 5), -14 + Math.sin(phase) * 6, 0, mirror(d), 1)
+  for (const s of [-1, 1]) {
+    move(s * 26, -133, s * (wind * 0.48 - hit * 0.3 + Math.cos(phase) * 0.09), s, 1)
+    for (let i = 0; i < 4; i++) {
+      move(0, 14 * i, i * 0.17, 1 - i * 0.08, 1)
+      p('M0 23Q43 -45 121 -91L99 -32L54 13L20 45Z', across(0, 125, bone), 5)
+      l('M24 21Q49 -19 98 -64', '#d79750', 4)
+      end()
+    }
+    end()
+  }
+  p(
+    'M-34 -157L38 -156Q42 -50 77 -11L23 -24L0 0L-34 -18L-67 -9Q-40 -64 -34 -157Z',
+    across(-62, 130, ['#901e42', '#ff4b52', '#ca2e4b', '#681337']),
+    6,
+  )
+  p('M-26 -162L28 -165L27 -65L0 -12L-28 -71Z', across(-30, 60, bone), 5)
+  l('M-8 -95L0 -52L8 -95', gold[1], 5)
+  move(0, -171, blend(0, -0.12, 0.15, 0.07))
+  p('M-45 14L-51 -32L-35 -68L0 -89L39 -65L50 -31L42 15L0 49Z', across(-47, 95, bone), 6)
+  if (!rear) {
+    p('M-42 -18L-2 -9L44 -18L23 12L0 35L-19 12Z', '#34203a', 4)
+    for (const i of [-1, 1]) oval(i * 16, 1, 5, 9, '#fc6663')
+    p('M-14 9L1 -21L14 8L1 22Z', across(-14, 28, gold), 3)
+  }
+  p('M-46 -73L-34 -46L-14 -60L0 -117L14 -60L36 -46L46 -73L39 -26L0 -11L-39 -23Z', across(-47, 95, gold), 4)
+  sunEmblem(0, -49, 0.88)
+  end()
+  for (const s of [-1, 1]) gauntlet(s * (40 + hit * 25), -114 - wind * 21)
+  move(0, -103 - wind * 21)
+  glow(0, 0, 70, '#ffa73277')
+  sunEmblem(0, 0, 1.25)
+  gleam(0, 0, 10 + hit * 45)
+  end()
+  end()
+}
+
+// The four citadels occupy the rear wall of their courtyards. An exposed
+// commander stands on the forecourt, in front of the animated standard.
+function stronghold(i: number, f: number) {
+  const palette = [
+    ['#661b31', '#ec7143', '#9c3324', '#672240'],
+    ['#49203e', '#b44a71', '#81204f', '#4d2546'],
+    ['#27203b', '#70516b', '#523956', '#211629'],
+    ['#302750', '#9a82cb', '#674682', '#302750'],
+  ][i]
+  const ember = i === 2
+  const trim = across(-250, 500, ['#684251', '#cda795', '#996e68', '#67444e'])
+  base(304, -7, 99, true)
+  box(-248, -363, 496, 268, 22, trim, 10)
+  for (let j = 0; j < 6; j++) {
+    for (let k = 0; k < 8; k++) ashlar(k * 58 - 233, -331 + j * 40, 58, 40, i === 0)
+  }
+  const flanks = (x: number, high: number) => {
+    const size = i === 1 ? 88 : 108
+    move(x, -78)
+    box(-size / 2, -high, size, high, 10, across(-size / 2, size, stone), 8)
+    for (let j = 1; j <= 3; j++)
+      box(-size / 2 - 7, (-high * j) / 4, size + 14, 16, 4, across(-size / 2, size, steel), 5)
+    if (i === 1 || i === 3) {
+      roof(0, -high - 155, 7, size + 35, 160, 0, palette)
+      finial(0, -high - 148, 0.78)
+    } else {
+      box(-size / 2 - 10, -high - 9, size + 20, 41, 9, across(-size / 2, size, stone), 7)
+      for (const dx of [-1, 0, 1]) ashlar(dx * size * 0.39 - 14, -high - 28, 27, 38, i === 0)
+    }
+    lancet(0, -high * 0.56, 42, high * 0.32, true)
+    p('M-25 -114H25V-42L0 -19L-25 -42Z', across(-25, 50, red), 5)
+    sunEmblem(0, -75, 0.55)
+    end()
+  }
+  if (ember) {
+    for (const [j, x] of [-131, -47, 47, 131].entries()) {
+      const top = j % 3 === 0 ? -472 : -514
+      box(x - 29, top, 58, 278, 9, across(x - 32, 64, stone), 6)
+      for (const y of [top + 12, top + 71, top + 135]) box(x - 35, y, 70, 16, 3, across(x - 33, 66, gold), 5)
+      fire(x, top + 11, f + j, 1.42, true)
+    }
+    roof(0, -409, 225, 406, 121, 0, palette)
+  } else {
+    roof(0, -507, 210, 500, 191, 0, palette)
+    if (i === 0) {
+      box(-102, -512, 204, 44, 6, trim, 6)
+      for (let k = -2; k <= 2; k++) ashlar(k * 44 - 16, -535, 30, 41, true)
+    }
+    if (i === 1 || i === 3) {
+      roof(0, -625, 13, 229, 147, 0, palette)
+      finial(0, -625, 1.32)
+    }
+  }
+  for (const side of [-1, 1]) {
+    flanks(side * 236, i === 1 ? 422 : i === 3 ? 376 : 315)
+    lancet(side * 137, -151, 61, 150, true)
+    fire(side * 143, -93, f + 1, 0.96, true)
+  }
+  if (i !== 1) {
+    const flag = i === 3 ? 149 : 0
+    move(flag, i === 0 ? -477 : i === 3 ? -427 : -300)
+    box(-6, -131, 12, 165, 4, across(-6, 12, gold), 4)
+    const t = Math.sin(motion(f).phase) * 11
+    p(
+      `M1 -124C55 -153 95 ${-97 + t} 153 ${-129 + t}L126 ${-87 + t}L146 ${-50 + t}Q76 -35 2 -59Z`,
+      across(0, 150, red),
+      5,
+    )
+    sunEmblem(56, -92, 0.88)
+    end()
+  }
+  p('M-108 -85V-282L0 -368L108 -282V-85Z', across(-100, 200, stone), 8)
+  p(
+    'M-73 -80V-186Q-70 -232 0 -265Q69 -235 73 -186V-80Z',
+    down(-260, 192, ember ? ['#60213f', '#f75523', '#ffcd3d'] : ['#211726', '#4c334c', '#ad5739']),
+    8,
+  )
+  l('M-88 -102V-186Q-90 -239 0 -282Q90 -239 88 -186V-102', across(-88, 176, gold), 11)
+  for (let k = -2; k <= 2; k++) box(k * 26 - 5, -195, 10, 95, 3, across(k * 26 - 5, 10, steel), 3)
+  if (i === 1) {
+    oval(0, -355, 83, 86, across(-82, 165, gold), 8)
+    oval(0, -355, 68, 71, '#63274c', 4)
+    move(0, -355)
+    for (let j = 0; j < 10; j++) {
+      c.rotate(Math.PI / 5)
+      oval(0, -41, 13, 24, down(-65, 48, ['#fff4db', '#ff9968', '#cf4177']), 3)
+    }
+    sunEmblem(0, 0, 0.85)
+    end()
+  } else if (i === 2) {
+    oval(0, -317, 74, 74, across(-75, 150, gold), 8)
+    oval(0, -317, 58, 58, '#582d4b', 6)
+    fire(0, -270, f, 1.4, true)
+  } else {
+    p('M-79 -396L0 -370L79 -396L67 -304L0 -258L-67 -304Z', across(-74, 148, palette), 7)
+    if (i === 3) p('M-53 -367L-27 -334L0 -371L26 -335L56 -368L42 -303H-41Z', across(-55, 110, gold), 5)
+    else sunEmblem(0, -335, 1.6)
+  }
+  stair(0, -2, 202)
+  for (let d = -3; d <= 3; d++) l('M' + d * 25 + ' -68v9', '#534462', 3)
+}
+function landmark(k: string, f: number) {
+  if (k === 'arch' || k === 'relicShrine') {
+    base(90, 0, 44)
+    for (const s of [-1, 1]) {
+      pillar(s * 62, -38, 42, s === 1 ? 101 : 128)
+      ashlar(s * 55 - 25, s === 1 ? -148 : -185, 51, 25)
+    }
+    if (k === 'relicShrine') {
+      move(0, -144 + 5 * Math.sin(motion(f).phase))
+      glow(0, 0, 75, '#dfb1ff9b')
+      p('M-34 0L0 -61L34 0L0 54Z', across(-35, 70, ['#9033ae', '#ffb7ed', '#9c3dc2']), 4)
+      gleam(-5, -11, 22)
+      end()
+    } else {
+      finial(0, -41, 1.7)
+      fire(0, -103, f, 1.3)
+    }
+    return
+  }
+  if (k === 'cache') {
+    base(71, 0, 41)
+    for (let i = -1; i < 2; i++) {
+      skull(i * 35, -55 - i * 8, 0.54)
+    }
+    skull(-1, -91, 0.8)
+    glow(4, -86, 55, '#ffdb8752')
+    gleam(25, -106, 13)
+    return
+  }
+  if (k === 'camp') {
+    move(0, -5)
+    p(
+      'M-129 -51L-43 -184L78 -162L136 -34L35 0Z',
+      across(-125, 258, ['#6a263d', '#dd5531', '#fdb36b', '#992439']),
+      6,
+    )
+    p('M-43 -184L40 -15L-127 -51Z', across(-129, 165, red), 5)
+    p('M-82 -53L-44 -146L-14 -37Z', '#291a38', 5)
+    l('M42 -20L-50 -191M-31 -194L-134 -41', across(-134, 175, bone), 6)
+    sunEmblem(46, -102, 1.03)
+    fire(-95, -14, f, 0.73, true)
+    end()
+    return
+  }
+  for (const side of [-1, 1]) {
+    move(side * 52, side === 1 ? -12 : -42, 0, 1)
+    box(-61, -124, 126, 114, 5, across(-62, 128, stone), 6)
+    roof(0, -187, 57, 143, 71, 0, ['#61415c', '#d56955', '#9e594c', '#5d3653'])
+    lancet(28, -46, 34, 55, true)
+    box(-42, -76, 36, 64, 8, '#241c35', 4)
+    box(-45, -130, 14, 22, 3, down(-130, 35, bone), 2)
+    end()
+  }
 }

@@ -58,6 +58,7 @@ assert(!html.includes('src="/src/'))
 assert(!html.includes('atlas.worker-'))
 assert(!html.includes('sediment:') && !html.includes('downloadUrl'))
 mkdirSync('release', { recursive: true })
+copyFileSync('public/third-party-licenses.txt', 'release/third-party-licenses.txt')
 writeFileSync('release/Gravehold.html', html)
 console.log(
   'Offline game created in release/Gravehold.html (' +

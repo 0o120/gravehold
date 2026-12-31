@@ -237,6 +237,9 @@ try {
       await choose('release')
       assert.equal(await ev(() => game.m.crypt.level), 4)
       await choose('bond')
+      // Rebinding charges the full price. Wait for actual income if
+      // the captured battle has not earned enough for a second bond.
+      await p.waitForFunction(() => game.m.state.bone >= game.m.price(game.m.crypt).upgrade)
       await choose('bond1')
       assert.equal(await ev(() => game.m.crypt.level), 5)
       await choose('pause')

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Match, type Kind, type Payload, type Unit } from '../src/sim'
+import { frontierWorld } from '../src/frontier'
+import { EXPANSION } from '../src/units'
 import { generate, type Point } from '../src/map'
 import {
   MASTERY,
@@ -105,12 +107,25 @@ for (const n of [192, 256]) {
 // Exercise the full set of masteries, tempers and bonds.
 // Use an isolated rich test sandbox, then check production commands on a second real campaign.
 function owned(kind: Kind) {
-  const m = new Match(w, 0, true),
+  const m = new Match(EXPANSION.includes(kind) ? frontierWorld(192, 'ivy') : w, 0, true),
     s = m.state
+  if (s.war) {
+    ok(m, 'claim', m.world.sites[0])
+    until(m, () => !m.exploring)
+    s.tutorial = true
+  }
   s.bone = 10000
   let u = kind === 'knell' ? m.hero : kind === 'crypt' ? m.crypt : undefined
   if (!u) {
-    for (let i = 0; i < 40 && kind !== 'fence' && kind !== 'ballista' && !s.choices.includes(kind); i++)
+    for (
+      let i = 0;
+      i < 40 &&
+      !EXPANSION.includes(kind) &&
+      kind !== 'fence' &&
+      kind !== 'ballista' &&
+      !s.choices.includes(kind);
+      i++
+    )
       ok(m, 'refresh')
     ok(m, 'build', { kind, ...xy(m, 4, -3) })
     until(m, () => !s.jobs.length)

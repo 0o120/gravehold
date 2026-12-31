@@ -6,6 +6,20 @@ import { interval, power, duration, reach } from './progression'
 
 const opposition = (advice: string, ...picks: Kind[]) => ({ advice, picks })
 const encounters = {
+  acolyte: opposition(
+    'Acolytes mend wounded invaders. Send a rider or catch them in mortar blasts.',
+    'rider',
+    'mortar',
+    'pyre',
+    'roost',
+  ),
+  sapper: opposition(
+    'Sappers seek buildings. Intercept with a guard before the first hammer blow.',
+    'guard',
+    'warden',
+    'ranger',
+    'frost',
+  ),
   knight: opposition(
     'Funnel the column with fences. Fire down a long lane or hit the group as it turns.',
     'fence',
@@ -79,7 +93,18 @@ const encounters = {
   ),
 }
 type Enemy = keyof typeof encounters
-const order: Enemy[] = ['marshal', 'priest', 'captain', 'herald', 'bulwark', 'hound', 'archer', 'knight']
+const order: Enemy[] = [
+  'marshal',
+  'priest',
+  'captain',
+  'sapper',
+  'acolyte',
+  'herald',
+  'bulwark',
+  'hound',
+  'archer',
+  'knight',
+]
 export function threats(wave: Wave) {
   return order.filter((k) => wave.mix[k])
 }
@@ -126,7 +151,7 @@ export function warTable(m: Match, offset: number, focus: number) {
   const s = m.state,
     active = s.status === 'wave',
     base = active ? s.wave : s.wave + 1
-  const n = Math.min(12, base + offset),
+  const n = s.war ? base + offset : Math.min(12, base + offset),
     wave = m.forecast(n)
   const types = threats(wave),
     key = types[focus] ?? types[0],
@@ -134,7 +159,7 @@ export function warTable(m: Match, offset: number, focus: number) {
   const intro = encounters[key]
   const total = types.reduce((a, k) => a + wave.mix[k]!, 0)
   const tabs = [0, 1, 2]
-    .filter((i) => base + i <= 12)
+    .filter((i) => !!s.war || base + i <= 12)
     .map((i) =>
       btn('planWave' + i, (active && !i ? 'Now · ' : 'Wave ') + (base + i), '', i === offset ? 'on' : ''),
     )

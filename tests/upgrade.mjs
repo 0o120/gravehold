@@ -9,7 +9,7 @@ const server = await preview({
 const browser = testWebkit
   ? await webkit.launch()
   : await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch())
-const fixture = readFileSync('reports/showcase.json', 'utf8')
+const fixture = readFileSync('reports/wave-eight-opening.json', 'utf8')
 const notes = [],
   errors = []
 const note = (s) => {

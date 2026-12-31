@@ -73,7 +73,8 @@ export const rank = (s: WithRites | undefined, i: number) => s?.council?.ranks[i
 export const capacity = (s: State) => RITE_UNLOCKS.filter((w) => s.stats.cleared >= w).length
 export const invested = (s: State) => s.council?.ranks.reduce((a, b) => a + b, 0) ?? 0
 export const nextSeat = (s: State) => RITE_UNLOCKS[capacity(s)]
-export const bondOwner = (s: State, i: number) => s.units.find((t) => t.team === 1 && t.bond === i)
+export const bondOwner = (s: State, i: number) =>
+  s.units.find((t) => t.team === 1 && t.bond === i && (!s.war || t.owner === (s.viewer ?? 1)))
 export function studyBlocked(s: State, i: number) {
   if (!s.council || !Number.isInteger(i) || !BELLS[i]) return 'Choose a bell'
   if (rank(s, i) >= 3) return 'All three rites learned'
@@ -84,7 +85,7 @@ export function studyBlocked(s: State, i: number) {
 }
 export function bondBlocked(s: State, i: number) {
   if (!Number.isInteger(i) || !BELLS[i]) return 'Choose a bell'
-  if (s.stats.cleared < 4) return 'Defeat the wave 4 captain first.'
+  if (s.stats.cleared < 4) return s.war ? 'Finish wave 4 first.' : 'Defeat the wave 4 captain first.'
   if (rank(s, i) < 2) return 'Learn two ' + BELLS[i].name + ' rites.'
   const owner = bondOwner(s, i)
   if (owner) return 'Bound to ' + DEFS[owner.kind].name + '.'
@@ -156,7 +157,12 @@ export function forgePaths(k: Kind): [PathChoice, PathChoice] {
       choice('Great key', '+45% hammer and Last Chime damage.'),
       choice('Swift hands', 'Travel 40% faster. Build and repair 30% sooner.'),
     ]
-  if (k === 'crypt' || k === 'vault')
+  if (k === 'barracks')
+    return [
+      choice('Legion', 'Keep two additional recruits in the field.'),
+      choice('Bastion', '+60% base health and 25% less incoming damage.'),
+    ]
+  if (k === 'crypt' || k === 'vault' || k === 'outpost')
     return [
       choice('Tribute', 'Earn 2 extra Bone per second.'),
       choice('Citadel', '+60% more base health and 25% less incoming damage.'),
@@ -172,7 +178,11 @@ export function forgePaths(k: Kind): [PathChoice, PathChoice] {
       choice('Far light', 'Extend reach by 3 tiles.'),
     ]
   return [
-    choice('Might', '+45% ' + (k === 'cantor' ? 'shield strength.' : k === 'well' ? 'healing.' : 'damage.')),
+    choice(
+      'Might',
+      '+45% ' +
+        (k === 'cantor' ? 'shield strength.' : k === 'well' || k === 'mender' ? 'healing.' : 'damage.'),
+    ),
     choice('Reach', '+25% range and +35% more base health.'),
   ]
 }

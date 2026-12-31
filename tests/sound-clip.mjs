@@ -12,24 +12,29 @@ const b = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.laun
 const fps = 30
 const short = process.argv.includes('--quick')
 const demonstrate = process.argv.includes('--strategy')
+const conquest = process.argv.includes('--conquest')
 const frames = [],
   errors = []
 const dir = 'reports/audio'
 mkdirSync(dir, { recursive: true })
+mkdirSync('captures', { recursive: true })
 try {
   const p = await b.newPage({ viewport: { width: 1280, height: 800 } })
   p.on('pageerror', (e) => errors.push(e.message))
   await p.goto('http://127.0.0.1:4327/?test')
   await p.waitForFunction(() => window.game)
-  await p.fill('#seed', 'GH1-G-lily')
-  await p.locator('[data-act=new]').click()
+  await p.fill('#seed', conquest ? 'GC1-S-ivy' : 'GH1-G-lily')
+  await p.locator(conquest ? '[data-act=conquest]' : '[data-act=new]').click()
+  if (conquest) await p.locator('[data-act=venture]').click()
   await p.waitForFunction(() => game.audio.mix.stats.cues === 46)
   await p.evaluate(
-    async ({ raw, show }) => {
+    async ({ raw, show, conquest }) => {
       const g = game,
         M = g.m.constructor,
         replay = M.load(raw).history()
-      const start = replay.tick - 352
+      const start = conquest
+        ? JSON.parse(raw).war.victories.find((v) => v.fort === 2).tick - 418
+        : replay.tick - 352
       const battle = show
         ? M.load(raw)
         : M.replay({ ...replay, tick: start, log: replay.log.filter((c) => c.tick <= start) })
@@ -38,7 +43,8 @@ try {
         if (battle.state.stats.cleared !== 8) throw Error('No preparation window')
       }
       g.start(battle)
-      if (show) g.a.fly(g.m.crypt, g.a.combat, false, false)
+      if (conquest) g.a.fly(g.m.hero, g.a.build, true, false)
+      else if (show) g.a.fly(g.m.crypt, g.a.combat, false, false)
       else g.a.fly(g.m.hero, g.a.combat, true, false)
       g.pause()
       const ctx = g.audio.mix.ctx
@@ -88,6 +94,29 @@ try {
       }
       window.soundDemo = () => {
         g.pause()
+        if (conquest) {
+          // Replay the actual approach to the Foundry. Only the camera
+          // differs from the player who issued the commands.
+          let index = battle.state.sequence
+          const step = battle.step.bind(battle)
+          battle.step = () => {
+            const t = battle.state.tick
+            while (replay.log[index]?.tick === t) {
+              const error = battle.apply(replay.log[index++])
+              if (error) throw Error(error)
+            }
+            if (t === start + 45) g.action('map')
+            if (t === start + 115) g.action('map')
+            if (t === start + 150) g.a.fly(battle.hero, g.a.combat, true)
+            if (t === start + 206) {
+              const keep = battle.world.frontier.keeps[2]
+              g.a.fly({ x: keep.x - 2, y: keep.y - 0.6 }, g.a.combat * 1.18)
+            }
+            if (t === start + 440) g.a.fly(battle.hero, g.a.build, true)
+            step()
+          }
+          return performance.timeOrigin + performance.now()
+        }
         if (show) {
           // CDP frame captures omit the hardware mouse pointer. The overlay
           // follows actual pointer events and cannot intercept game inputs.
@@ -128,11 +157,18 @@ try {
         return performance.timeOrigin + performance.now()
       }
     },
-    { raw: readFileSync('reports/showcase.json', 'utf8'), show: demonstrate },
+    {
+      raw: readFileSync(conquest ? 'reports/conquest-demo.json' : 'reports/showcase.json', 'utf8'),
+      show: demonstrate,
+      conquest,
+    },
   )
   await p.waitForFunction(
-    (scene) => game.audio.mix.stats.playing === scene && !game.r.atlas.pending && !game.r.terrain.waiting,
-    demonstrate ? 'vespers' : 'marshal',
+    (scene) =>
+      (scene ? game.audio.mix.stats.playing === scene : !!game.audio.mix.stats.playing) &&
+      !game.r.atlas.pending &&
+      !game.r.terrain.waiting,
+    conquest ? '' : demonstrate ? 'vespers' : 'marshal',
   )
   await p.waitForTimeout(900)
   const client = await p.context().newCDPSession(p)
@@ -151,7 +187,7 @@ try {
     everyNthFrame: 1,
   })
   const first = await p.evaluate(() => window.soundDemo())
-  let seconds = short ? 7 : 24
+  let seconds = short ? 7 : conquest ? 25 : 24
   if (demonstrate) {
     const pause = (ms) => p.waitForTimeout(ms)
     const choose = async (id, hold) => {
@@ -227,13 +263,15 @@ try {
   const audio = Buffer.from(sample.audio, 'base64')
   assert(offset >= 0 && offset + sample.rate * 4 * seconds <= audio.length, 'Loopback clock out of range')
   assert(Math.abs(start - frames[0].ms) < 1100, 'Frame timestamps out of range')
-  const raw = dir + (demonstrate ? '/strategy.raw' : '/battle.raw')
+  const raw = dir + (conquest ? '/conquest.raw' : demonstrate ? '/strategy.raw' : '/battle.raw')
   writeFileSync(raw, audio.subarray(offset, offset + sample.rate * 4 * seconds))
-  const target = demonstrate
-    ? 'captures/upgrade-walkthrough.mp4'
-    : short
-      ? dir + '/check.mp4'
-      : 'captures/gravehold-sound.mp4'
+  const target = conquest
+    ? 'captures/gravehold-conquest.mp4'
+    : demonstrate
+      ? 'captures/upgrade-walkthrough.mp4'
+      : short
+        ? dir + '/check.mp4'
+        : 'captures/gravehold-sound.mp4'
   const ff = spawn(
     'ffmpeg',
     [
@@ -294,7 +332,7 @@ try {
     stats: sample.stats,
   }
   writeFileSync(
-    dir + (demonstrate ? '/strategy-capture.json' : '/capture.json'),
+    dir + (conquest ? '/conquest-capture.json' : demonstrate ? '/strategy-capture.json' : '/capture.json'),
     JSON.stringify(info, null, 2),
   )
   console.log(info)

@@ -1,5 +1,35 @@
-import { type Point, type World, Nav, generate, BASE_BELL_RANGE, GRAND_ENEMY_SPEED } from './map'
+import { type Point, type World, Nav, cell, generate, BASE_BELL_RANGE, GRAND_ENEMY_SPEED } from './map'
 
+import { interceptLimit, interceptRange, SkirmishRoutes } from './intent'
+import {
+  CHART,
+  FORTS,
+  within,
+  toward,
+  frontierWorld,
+  CITADEL_BUFFER,
+  SIEGE_RADIUS,
+  compassName,
+  POIS,
+} from './frontier'
+import {
+  createWar,
+  POST_SPACING,
+  type Assignment,
+  type War,
+  type Drill,
+  type Formation,
+  Sight,
+  commandPost,
+  supportKind,
+  guardCycle,
+  guardCapacity,
+  TRAINABLE,
+  supply,
+  reconnect,
+  formationSlots,
+  siegeWave,
+} from './conquest'
 import { type Ledger, beginLedger, record } from './ledger'
 export const HZ = 20
 export const CHIME = { range: 6.5, angle: 2.32, cooldown: 280, windup: 8 }
@@ -10,6 +40,7 @@ import {
   RELICS,
   relicCount,
   duration,
+  jobDuration,
   reach,
   MASTERY,
   SONG_TICKS,
@@ -34,6 +65,7 @@ import {
 export { reach } from './progression'
 import {
   DEFS,
+  EXPANSION,
   TOWERS,
   TROOPS,
   BASIC,
@@ -72,6 +104,26 @@ export type Unit = Point & {
   maxHp: number
   facing: number
   owner: number
+  high?: boolean
+  deposit?: boolean
+  linked?: boolean
+  haste?: boolean
+  anchor?: Point
+  pursue?: number
+  fallbackAt?: number
+  patrol?: [Point, Point]
+  post?: number
+  assignment?: Assignment
+  invading?: boolean
+  drill?: Drill
+  rallyPoint?: Point
+  guardTicks?: number
+  disabled?: boolean
+  chaseOrigin?: Point
+  lastHitBy?: number
+  lastHitAt?: number
+  free?: boolean
+  lineSlot?: Point
   team: number
   level: number
   pressure?: number
@@ -107,7 +159,7 @@ export type Unit = Point & {
   aimY: number
   stun: number
   focus: number
-  order: 'auto' | 'move' | 'hold' | 'attack' | 'rally'
+  order: 'auto' | 'move' | 'hold' | 'attack' | 'rally' | 'march' | 'patrol' | 'guard'
   dest: Point | null
   formation?: Point
   ability: boolean
@@ -146,6 +198,7 @@ export type Job = Point & {
   kind: Kind
   progress: number
   repair: number
+  rebuild?: boolean
   cost: number
   echo: number
   slot?: number
@@ -165,6 +218,8 @@ export type Payload = {
   ids?: number[]
   id?: number
   index?: number
+  formation?: Formation
+  clear?: boolean
 }
 export type Command = { tick: number; playerId: number; sequence: number; action: string; payload: Payload }
 export type Preview = Point & {
@@ -175,6 +230,9 @@ export type Preview = Point & {
   eta: number
   danger: boolean
   bonus: boolean
+  high?: boolean
+  deposit?: boolean
+  scout?: boolean
   segments?: Point[]
   conflictIndex?: number
 }
@@ -217,6 +275,7 @@ type Shot = Point & {
   duration: number
   hits: number[]
   maxHits?: number
+  siege?: number
   healing?: number
 }
 type Stats = {
@@ -233,6 +292,9 @@ type Stats = {
 }
 type State = {
   version: number
+  war?: War
+  viewer?: number
+  company?: { formation: Formation; groups: number[][] }
   gen: number
   n: number
   seed: string
@@ -277,7 +339,7 @@ type State = {
 export type Replay = Pick<
   State,
   'version' | 'gen' | 'n' | 'seed' | 'site' | 'code' | 'lesson' | 'tick' | 'log'
->
+> & { players?: number }
 const pool: Kind[] = ['guard', 'wisp', 'mortar', 'cantor', 'vault']
 const sq = (x: number) => x * x
 const d2 = (a: Point, b: Point) => sq(a.x - b.x) + sq(a.y - b.y)
@@ -363,23 +425,127 @@ export function defenderPreview(s: State, kind: Kind) {
 export class Match {
   world: World
   state: State
+  private views: State[] = []
+  private player = 1
+  sight?: Sight
   nav: Nav
   private ids = new Map<number, Unit>()
   private paths = new Map<string, Int32Array>()
   private grid: Grid
+  private skirmish: SkirmishRoutes
   unitByID(id: number) {
     return this.ids.get(id)
   }
   get hero() {
-    return this.state.units[0]!
+    return this.keeper(this.player)
   }
   get crypt() {
-    return this.state.units[1]!
+    return this.heart(this.player)
   }
-  constructor(world: World, site: number, tutorial = false, rules = 4) {
+  get owner() {
+    return this.player
+  }
+  get exploring() {
+    return this.state.war?.phase === 'survey'
+  }
+  get seats() {
+    return this.state.war?.seats.length ?? 1
+  }
+  get company() {
+    return (
+      this.state.war?.seats[this.player - 1] ??
+      this.state.company ?? { formation: 'ranks' as Formation, groups: [[], [], []] }
+    )
+  }
+  get orders() {
+    return this.seats === 1 ? this.state.jobs : this.views.flatMap((v) => v.jobs)
+  }
+  heart(id: number) {
+    return this.state.units[2 * id - 1]!
+  }
+  keeper(id: number) {
+    return this.state.units[2 * id - 2]!
+  }
+  hearts() {
+    return this.state.units.slice(0, this.seats * 2).filter((u) => u.hp > 0 && u.kind === 'crypt')
+  }
+  owns(u: Unit) {
+    return u.team === 1 && u.owner === this.player
+  }
+  visible(p: Point) {
+    return !this.sight || this.sight.sees(p)
+  }
+  known(p: Point) {
+    return !this.sight || this.sight.known(p)
+  }
+  board(id: number) {
+    return this.views[id - 1] ?? this.state
+  }
+  selectSeat(id: number) {
+    if (!Number.isInteger(id) || id < 1 || id > this.seats) return false
+    this.player = id
+    this.state = this.views[id - 1]
+    return true
+  }
+  // The authoritative list of units, clocks, objectives and event log are
+  // shared. These views redirect only the fields owned by each keeper.
+  // The controlled seat is never serialized into simulation state.
+  private configurePlayers() {
+    const root = this.state
+    this.player = 1
+    this.views = [root]
+    if (!root.war) return
+    const fields = new Set<PropertyKey>([
+      'bone',
+      'choices',
+      'bag',
+      'council',
+      'jobs',
+      'relics',
+      'reform',
+      'chime',
+    ])
+    root.war.reserves.forEach((wallet, i) => {
+      this.views.push(
+        new Proxy(root, {
+          get: (target, k) => (k === 'viewer' ? i + 2 : Reflect.get(fields.has(k) ? wallet : target, k)),
+          set: (target, k, value) => Reflect.set(fields.has(k) ? wallet : target, k, value),
+        }),
+      )
+    })
+    this.sight = new Sight(this.world, root.war)
+  }
+  private onBoard<T>(id: number, fn: () => T) {
+    if (id === this.player || !id) return fn()
+    const previous = this.player
+    if (!this.selectSeat(id)) throw Error('Invalid owner')
+    try {
+      return fn()
+    } finally {
+      this.selectSeat(previous)
+    }
+  }
+  private forPlayers(fn: () => void) {
+    for (let id = 1; id <= this.seats; id++) this.onBoard(id, fn)
+  }
+  private rebuildNav() {
+    const nav = new Nav(this.world, this.state.site, this.hearts())
+    for (const t of this.state.units)
+      if (
+        !DEFS[t.kind].speed &&
+        ((t.hp > 0 && t.kind !== 'crypt') ||
+          (t.kind === 'crypt' && !t.hp && this.state.war?.seats[t.owner - 1].planted))
+      )
+        nav.set(t, DEFS[t.kind].size, true)
+    this.nav = nav
+    this.paths.clear()
+    reconnect(this.state)
+  }
+  constructor(world: World, site: number, tutorial = false, rules = 5, players = 1) {
     this.world = world
-    this.nav = new Nav(world, site)
+    this.nav = new Nav(world, site, world.frontier ? [] : undefined)
     this.grid = new Grid(world.n)
+    this.skirmish = new SkirmishRoutes(world.n)
     const s = (this.state = {
       version: rules,
       gen: world.version,
@@ -427,6 +593,28 @@ export class Match {
       lesson: tutorial,
       log: [],
     } as State)
+    if (world.frontier) {
+      const f = world.frontier
+      s.war = createWar(world, players, s.rng)
+      s.countdown = 50 * HZ
+      s.bone = 300
+      s.tutorial = false
+      for (let i = 1; i <= players; i++) {
+        const loc = { x: f.spawn.x + (i % 2 ? 1 : -1) * 1.5, y: f.spawn.y + (i <= 2 ? 1 : -1) * 1.5 }
+        const hero = this.add('knell', loc)
+        hero.owner = i
+        const crypt = this.add('crypt', f.spawn)
+        crypt.owner = i
+        crypt.hp = 0
+      }
+      s.council = council(s.rng)
+      this.configurePlayers()
+      this.forPlayers(() => deal(this.state))
+      beginLedger(s)
+      this.sight!.refresh(s.units)
+      return
+    }
+    this.configurePlayers()
     const home = world.sites[site]!
     this.add('knell', { x: home.x + 3.5, y: home.y + 2.5 })
     this.add('crypt', home)
@@ -441,6 +629,13 @@ export class Match {
   }
   private add(kind: Kind, p: Point, team = 1) {
     const u = spawnUnit(this.state, kind, p, team)
+    if (team === 1) u.owner = this.player
+    if (team === 1 && this.state.war) {
+      const zone = this.world.zone![cell(this.world.n, p)]
+      if (TOWERS.includes(kind) && zone === CHART.hill) u.high = true
+      if ((kind === 'vault' || kind === 'outpost') && zone === CHART.field) u.deposit = true
+      if (DEFS[kind].speed && this.state.war.captured[3]) u.haste = true
+    }
     if (team === 1 && this.state.council) {
       const bonus = reinforced(this.state, kind)
       u.hp += bonus
@@ -478,19 +673,45 @@ export class Match {
     }
   }
   save() {
-    return JSON.stringify(this.state)
+    const root = this.views[0]
+    if (root.version < 5) return JSON.stringify(root)
+    // Pursuits, flags and abilities can disappear for a few ticks. JSON
+    // omits absent fields. Canonical unit keys ensure byte-identical saves
+    // when a resumed unit acquires the same optional fields again.
+    const units = root.units.map((unit) => {
+      const row: Record<string, unknown> = {}
+      for (const k of (Object.keys(unit) as (keyof Unit)[]).sort()) row[k] = unit[k]
+      return row
+    })
+    return JSON.stringify({ ...root, units })
   }
   history(): Replay {
     const { version, gen, n, seed, site, code, lesson, tick, log } = this.state
-    return { version, gen, n, seed, site, code, lesson, tick, log: JSON.parse(JSON.stringify(log)) }
+    return {
+      version,
+      gen,
+      n,
+      seed,
+      site,
+      code,
+      lesson,
+      tick,
+      log: JSON.parse(JSON.stringify(log)),
+      ...(this.state.war ? { players: this.seats } : {}),
+    }
   }
   static replay(record: Replay) {
     const { version, gen, n, seed, site, code, lesson, tick, log } = record
-    if (![1, 2, 3, 4].includes(version) || ![192, 256].includes(n) || !Number.isSafeInteger(tick) || tick < 0)
+    if (
+      ![1, 2, 3, 4, 5].includes(version) ||
+      ![192, 256].includes(n) ||
+      !Number.isSafeInteger(tick) ||
+      tick < 0
+    )
       throw new Error('Unsupported replay')
-    const world = generate(n, seed)
+    const world = record.players ? frontierWorld(n, seed) : generate(n, seed)
     if (world.version !== gen || world.code !== code) throw new Error('Different map version')
-    const m = new Match(world, site, lesson, version)
+    const m = new Match(world, site, lesson, version, record.players)
     let index = 0
     for (let time = 0; time <= tick; time++) {
       if (m.state.tick !== time) throw new Error('Commands after match end')
@@ -505,16 +726,21 @@ export class Match {
   }
   static load(json: string) {
     const state = JSON.parse(json) as State
-    if (![1, 2, 3, 4].includes(state.version) || ![192, 256].includes(state.n))
+    if (![1, 2, 3, 4, 5].includes(state.version) || ![192, 256].includes(state.n))
       throw new Error('Unsupported checkpoint')
-    const world = generate(state.n, state.seed)
+    const world = state.war ? frontierWorld(state.n, state.seed) : generate(state.n, state.seed)
     if (world.version !== state.gen || world.code !== state.code) throw new Error('Different map version')
-    const m = new Match(world, state.site, false, state.version)
+    const m = new Match(world, state.site, false, state.version, state.war?.seats.length)
     m.state = state
+    m.configurePlayers()
     m.ids.clear()
     for (const u of state.units) {
       m.ids.set(u.id, u)
       if (u.kind !== 'crypt' && !DEFS[u.kind].speed && u.hp > 0) m.nav.set(u, DEFS[u.kind].size, true)
+    }
+    if (state.war) {
+      m.rebuildNav()
+      m.sight!.refresh(state.units, false)
     }
     return m
   }
@@ -523,7 +749,7 @@ export class Match {
     this.state.noticeUntil = this.state.tick + 65
   }
   private field(p: Point, radius = 0) {
-    const key = p.x + ',' + p.y + ',' + radius
+    const key = radius === 0 ? String(cell(this.world.n, p)) : p.x + ',' + p.y + ',' + radius
     let result = this.paths.get(key)
     if (!result) {
       if (this.paths.size > 20) this.paths.clear()
@@ -552,36 +778,349 @@ export class Match {
       echo: this.state.council ? 0 : u.level === 1 ? 1 : u.kind === 'fence' ? 1 : 2,
       repair: Math.ceil(((u.maxHp - u.hp) * base * 0.45) / u.maxHp),
       salvage: this.state.council
-        ? Math.floor((base + (u.invested ?? 0)) * 0.55)
+        ? Math.floor(((u.free ? 0 : base) + (u.invested ?? 0)) * 0.55)
         : Math.floor(base * (u.level === 3 ? 1.3 : u.level === 2 ? 0.8 : 0.55)),
     }
   }
-  hasWaystone() {
-    return this.state.units.some((u) => u.kind === 'gatehouse' && u.hp > 0)
+  /** Any reachable 4×4 lot with an escape apron is a potential home.
+   * The final check includes predicted foundations of every other seat. */
+  survey(p: Point) {
+    const s = this.state,
+      w = this.world,
+      war = s.war
+    const center = { x: Math.round(p.x), y: Math.round(p.y) }
+    const result = {
+      ...center,
+      ok: false,
+      reason: '',
+      path: [] as Point[],
+      eta: 0,
+      high: false,
+      deposit: false,
+    }
+    const fail = (why: string) => {
+      result.reason = why
+      return result
+    }
+    if (!war || !this.exploring || war.seats[this.player - 1].planted) return fail('Already settled')
+    if (!Number.isFinite(p.x + p.y) || Math.min(center.x, center.y, w.n - center.x, w.n - center.y) < 6)
+      return fail('Leave space at the edge')
+    const f = w.frontier!
+    if (f.keeps.some((q) => within(q, center, 34)) || f.camps.some((q) => within(q, center, 14)))
+      return fail('Too close to a Dawn stronghold')
+    const homes = this.hearts().map(point)
+    for (const [i, seat] of war.seats.entries())
+      if (i !== this.player - 1 && seat.claim) homes.push(seat.claim)
+    if (homes.some((q) => within(q, center, 8))) return fail('Another Heart needs space')
+    const reason = this.nav.check(center, 4)
+    if (reason) return fail(reason)
+    const people = s.units.filter((u) => u.kind === 'knell' && u !== this.hero)
+    if (people.some((u) => inside(u, center, 4))) return fail('Another keeper is here')
+    if (people.some((u) => u.dest && inside(u.dest, center, 4))) return fail('Another keeper is heading here')
+    const nav = new Nav(w, 0, [...homes, center])
+    // An ally can be walking through another pending footprint on the
+    // way to a valid site. Validate their endpoint in the projected map.
+    const witnesses = people
+      .map((u) => (homes.some((q) => inside(u, q, 4)) ? (u.dest ?? u) : u))
+      .filter((u) => !homes.some((q) => inside(u, q, 4)))
+    if (!nav.connected([...witnesses, ...f.camps, ...f.keeps])) return fail('Would seal a route')
+    const field = this.field(center, 4.1)
+    if (this.nav.dist(this.hero, field) < 0) return fail('No path from Knell')
+    result.path = this.nav.path(this.hero, field)
+    result.eta = Math.ceil((lengthOf(result.path) / 12) * HZ)
+    const land = w.zone![cell(w.n, center)]
+    result.high = land === CHART.hill
+    result.deposit = land === CHART.field
+    result.ok = true
+    return result
   }
-  private landing(u: Unit) {
-    const n = this.world.n,
-      r = DEFS[u.kind].size / 2 + 0.5
-    const open: Point[] = []
-    for (let x = -r; x <= r; x++)
-      for (let y = -r; y <= r; y++) {
-        if (Math.max(Math.abs(x), Math.abs(y)) !== r) continue
-        const p = { x: u.x + x, y: u.y + y }
-        if (p.x < 0 || p.x >= n || p.y < 0 || p.y >= n || this.nav.dist(p, this.nav.fields[0]) < 0) continue
-        if (
-          !this.state.units.some((t) => t.hp > 0 && t !== this.hero && DEFS[t.kind].speed && d2(p, t) < 0.81)
-        )
-          open.push(p)
+  private settle(place: Point) {
+    const s = this.state,
+      war = s.war!,
+      h = this.hero,
+      heart = this.crypt,
+      seat = war.seats[this.player - 1]
+    const proposal = this.survey(place)
+    if (!proposal.ok) {
+      seat.claim = null
+      this.note(proposal.reason)
+      return false
+    }
+    heart.x = heart.px = place.x
+    heart.y = heart.py = place.y
+    heart.hp = heart.maxHp
+    seat.planted = true
+    seat.claim = null
+    h.dest = null
+    h.order = 'auto'
+    h.moving = false
+    this.rebuildNav()
+    if (inside(h, heart, 4) || this.nav.dist(h, this.nav.fields[0]) < 0 || !within(h, heart, 6)) {
+      const land = this.landing(heart) ?? this.homePoint()
+      h.x = h.px = land.x
+      h.y = h.py = land.y
+    }
+    this.fx('build', heart, heart, 16, 3)
+    this.sight!.refresh(s.units)
+    if (war.seats.every((seat) => seat.planted)) this.launch()
+    return true
+  }
+  private launch() {
+    const s = this.state,
+      war = s.war!,
+      f = this.world.frontier!
+    war.phase = 'siege'
+    war.remaining = 0
+    const guard = (kind: Kind, p: Point, assignment: Assignment) => {
+      const v = this.add(kind, p, 2)
+      v.assignment = assignment
+      v.facing = angle(v, f.spawn)
+      s.stats.spawned++
+      return v
+    }
+    f.keeps.forEach((keep, i) => {
+      const a = FORTS[i]
+      const boss = guard(a.boss, keep, { type: 'boss', fort: i, home: point(keep) })
+      boss.hp = boss.maxHp = Math.round(a.hp * (1 + (this.seats - 1) * 0.37) * (s.eclipse ? 1.42 : 1))
+      war.bosses.push(boss.id)
+      const watch = f.watches[i],
+        camp = f.camps[i]
+      for (let j = 0; j < 4 + this.seats; j++) {
+        const q = toward(keep, watch, 3 + (j % 3) * 2)
+        const t = { x: q.x + (j % 2 ? -1 : 1) * (1.4 + (j % 3)), y: q.y }
+        const k = j % 3 === 0 ? a.raider : j % 3 === 1 ? 'archer' : 'knight'
+        guard(k, t, { fort: i, type: 'garrison', home: point(keep) })
       }
+      for (let j = 0; j < 2 + this.seats; j++) {
+        const t = { x: camp.x + ((j % 3) - 1) * 1.5, y: camp.y + Math.floor(j / 3) }
+        const b = toward(camp, watch, 6)
+        // Patrol endpoints are always on the carved approach.
+        guard(j === 0 ? a.raider : j % 2 ? 'knight' : 'archer', t, {
+          type: 'patrol',
+          fort: i,
+          home: point(camp),
+          route: point(b),
+        })
+      }
+    })
+    s.noticeUntil = 0
+    s.notice = ''
+  }
+  private surveyTick() {
+    const s = this.state,
+      war = s.war!
+    const timeout = war.remaining > 0 && --war.remaining === 0
+    this.forPlayers(() => {
+      if (!this.exploring) return
+      const h = this.hero,
+        seat = war.seats[this.player - 1]
+      h.px = h.x
+      h.py = h.y
+      h.moving = false
+      if (timeout && !seat.planted) {
+        const fallback = [
+          ...(seat.claim ? [seat.claim] : []),
+          ...this.world.sites,
+          ...this.world.outposts.map((p) => ({ x: Math.floor(p.x), y: Math.floor(p.y) })),
+        ]
+        for (const p of fallback) if (this.survey(p).ok && this.settle(p)) return
+        war.remaining = 10 * HZ
+      }
+      if (seat.claim) {
+        const path = this.field(seat.claim, 4.1),
+          d = this.nav.dist(h, path)
+        if (d === 0) {
+          // Wait for a passing keeper to clear the reserved lot. The
+          // walker is free to cross it but cannot end a move inside it.
+          const lot = seat.claim
+          if (
+            !s.units.some(
+              (u) =>
+                u !== h &&
+                u.kind === 'knell' &&
+                inside(u, lot, 4) &&
+                (u.dest || war.seats[u.owner - 1].claim),
+            )
+          )
+            this.settle(lot)
+        } else if (d > 0) this.walk(h, this.nav.next(h, path), 12)
+        else {
+          seat.claim = null
+          this.note('That route was closed. Choose a new site.')
+        }
+      } else if (h.dest) {
+        const field = this.field(h.dest)
+        if (this.nav.dist(h, field) > 0) this.walk(h, this.nav.next(h, field), 12)
+        else h.dest = null
+      }
+    })
+    this.sight!.refresh(s.units)
+  }
+  private train(u: Unit, kind: Kind) {
+    const s = this.state
+    if (!commandPost(u) || !this.owns(u) || !u.hp || !u.linked) return 'Select a connected post or barracks'
+    if (!TRAINABLE.includes(kind)) return 'Choose a recruit'
+    if (u.drill) return 'Already training'
+    const cost = DEFS[kind].cost
+    if (s.bone < cost) return 'Need ' + (cost - s.bone) + ' more Bone'
+    const d = duration(s, kind) + 20
+    u.drill = { kind, cost, left: d, duration: d }
+    s.bone -= cost
+    s.stats.spent += cost
+    return ''
+  }
+  private recruiting(u: Unit) {
+    if (!u.linked || u.refit) return
+    const s = this.state
+    const free = u.kind === 'barracks' && !u.disabled
+    if (!free && !u.drill) return
+    if (free && !u.guardTicks) u.guardTicks = guardCycle(u)
+    if (free && u.guardTicks! > 1) u.guardTicks!--
+    const paid = u.drill && --u.drill.left <= 0
+    if (!paid) {
+      if (
+        !free ||
+        u.guardTicks !== 1 ||
+        s.units.filter((t) => t.post === u.id && t.hp > 0).length >= guardCapacity(u)
+      )
+        return
+    }
+    const spot = this.landing(u, false)
+    if (!spot) {
+      if (u.drill && u.drill.left <= 0) u.drill.left = 1
+      return
+    }
+    const recruit = this.add(paid ? u.drill!.kind : u.path === 1 ? 'warden' : 'guard', spot)
+    if (paid) u.drill = undefined
+    else {
+      u.guardTicks = guardCycle(u)
+      recruit.post = u.id
+      recruit.free = true
+    }
+    if (u.rallyPoint) {
+      recruit.order = 'march'
+      recruit.dest = point(u.rallyPoint)
+    }
+    this.fx('build', recruit, recruit, 14)
+    s.stats.built++
+  }
+  private exploreSites() {
+    const s = this.state,
+      war = s.war!
+    for (const [i, p] of this.world.outposts.entries()) {
+      if (war.secured[i]) continue
+      const discoverer = s.units.find(
+        (u) => u.team === 1 && u.hp > 0 && DEFS[u.kind].speed && within(u, p, 4.8),
+      )
+      if (!discoverer) continue
+      war.secured[i] = true
+      const kind = this.world.frontier!.districts[i]
+      this.onBoard(discoverer.owner, () => {
+        const spots = this.state
+        if (kind === 'quarry') {
+          spots.bone += 85
+          s.stats.earned += 85
+        }
+        if (kind === 'ruins') war.bonusRelics++
+        if (kind === 'village' || kind === 'grove') {
+          const pair: Kind[] = kind === 'village' ? ['guard', 'cantor'] : ['ranger', 'ranger']
+          for (const k of pair) {
+            const place = this.landing({ ...discoverer, ...p, kind: 'outpost' }, false)
+            if (place) {
+              const ally = this.add(k, place)
+              ally.free = true
+              this.fx('build', ally, p, 14)
+            }
+          }
+        }
+        this.fx('mastery', p, p, 16, 2, 1)
+        if (!['meadow', 'ridge', 'fell'].includes(kind))
+          this.note(
+            POIS[kind].name +
+              ' · ' +
+              (kind === 'quarry' ? '+85 Bone' : kind === 'ruins' ? 'Relic found' : 'Allies joined'),
+          )
+      })
+    }
+  }
+  private resolveTerritory(u: Unit) {
+    const s = this.state,
+      war = s.war!,
+      g = u.assignment!,
+      i = g.fort
+    if (
+      g.type === 'patrol' &&
+      !war.camps[i] &&
+      !s.units.some((t) => t.hp > 0 && t.assignment?.fort === i && t.assignment.type === 'patrol')
+    ) {
+      war.camps[i] = true
+      this.grant(55)
+      this.note(compassName(u, s.n) + ' camp cleared · +55 Bone · fewer reinforcements')
+    }
+    if (g.type !== 'boss' || war.captured[i]) return
+    war.captured[i] = true
+    ;(war.victories ??= []).push({ fort: i, tick: s.tick, owner: this.player })
+    this.grant(125)
+    for (const t of s.units) {
+      if (i === 3 && t.team === 1 && DEFS[t.kind].speed) t.haste = true
+      if (t.assignment?.fort === i && t.hp > 0) {
+        t.assignment = undefined
+        t.invading = true
+        t.goal = -1
+      }
+    }
+    this.sight!.refresh(s.units)
+    this.note(FORTS[i].name + ' captured · ' + FORTS[i].reward)
+    if (war.captured.every(Boolean) && this.hearts().length) s.status = 'won'
+  }
+  private grant(amount: number) {
+    this.forPlayers(() => {
+      this.state.bone += amount
+      this.state.stats.earned += amount
+    })
+  }
+
+  hasWaystone() {
+    return !!this.state.war || this.state.units.some((u) => u.kind === 'gatehouse' && u.hp > 0)
+  }
+  private landing(u: Unit, travel = true) {
+    const n = this.world.n,
+      min = DEFS[u.kind].size / 2 + 0.5
+    const open: Point[] = []
+    const queued = this.state.war ? this.orders : []
+    for (let r = min; r <= min + (this.state.war ? 4 : 0) && !open.length; r++) {
+      for (let x = -r; x <= r; x++)
+        for (let y = -r; y <= r; y++) {
+          if (Math.max(Math.abs(x), Math.abs(y)) !== r) continue
+          const p = { x: u.x + x, y: u.y + y }
+          if (p.x < 0 || p.x >= n || p.y < 0 || p.y >= n || this.nav.dist(p, this.nav.fields[0]) < 0) continue
+          if (
+            !this.state.units.some(
+              (t) => t.hp > 0 && (!travel || t !== this.hero) && DEFS[t.kind].speed && d2(p, t) < 0.81,
+            ) &&
+            !queued.some((j) => !j.repair && inside(p, j, DEFS[j.kind].size)) &&
+            (r === min || this.clearLine(p, toward(u, p, min)))
+          )
+            open.push(p)
+        }
+    }
     return open.sort((a, b) => b.y - a.y || Math.abs(a.x - u.x) - Math.abs(b.x - u.x))[0]
   }
   private clearBondAuras() {
     for (const u of this.state.units) if (u.auras) u.auras = 0
   }
-  outposts() {
+  outposts(owner = this.player) {
     const held = new Set<number>()
     for (const u of this.state.units) {
-      if (u.team !== 1 || u.hp <= 0 || DEFS[u.kind].speed || u.kind === 'fence' || u.kind === 'crypt')
+      if (
+        u.team !== 1 ||
+        u.owner !== owner ||
+        u.hp <= 0 ||
+        DEFS[u.kind].speed ||
+        u.kind === 'fence' ||
+        u.kind === 'crypt' ||
+        (commandPost(u) && !u.linked)
+      )
         continue
       const i = this.world.outposts.findIndex((p) => d2(p, u) < 64)
       if (i >= 0) held.add(i)
@@ -592,7 +1131,11 @@ export class Match {
     return rank(this.state, 2) > 0 ? Math.min(3, this.outposts()) : 0
   }
   incomeRate() {
-    return this.state.units.reduce((n, u) => n + (u.hp > 0 ? incomeFrom(u) : 0), 0) + this.hearthIncome()
+    return (
+      this.state.units.reduce((n, u) => n + (u.hp > 0 && this.owns(u) ? incomeFrom(u) : 0), 0) +
+      this.hearthIncome() +
+      (this.state.war && !this.crypt.hp && !this.exploring ? 1 : 0)
+    )
   }
   private bonus(p: Point) {
     return this.world.outposts.some((o) => d2(o, p) < 64)
@@ -627,8 +1170,37 @@ export class Match {
     )
       return fail('Outside the cemetery')
     if (!d.cost) return fail('Unavailable blueprint')
+    if (s.war) {
+      if (this.exploring) return fail('Found a Heart first')
+      if (!this.known(p)) {
+        // A frontier post is a scouting order too. Knell has to walk
+        // there and reveal the site before the foundation may commit.
+        if (kind !== 'outpost' || committing) return fail('Explore this ground first')
+        p.scout = true
+      }
+      if (this.world.frontier!.keeps.some((q, i) => !s.war!.captured[i] && within(p, q, CITADEL_BUFFER)))
+        return fail('Inside a hostile stronghold')
+      if (!supply(s, p, kind === 'outpost'))
+        return fail(
+          kind === 'outpost'
+            ? 'Move closer to a linked Heart or Post'
+            : 'Outside territory · extend with a Lantern Post',
+        )
+      if (
+        kind === 'outpost' &&
+        (s.units.some((t) => t.kind === 'outpost' && t.hp > 0 && d2(t, p) < sq(POST_SPACING)) ||
+          this.orders.some(
+            (t) => t !== committing && t.kind === 'outpost' && !t.repair && d2(t, p) < sq(POST_SPACING),
+          ))
+      )
+        return fail('Leave ' + POST_SPACING + ' tiles between Lantern Posts')
+      const here = this.world.zone![cell(s.n, p)]
+      p.high = here === CHART.hill && TOWERS.includes(kind)
+      p.deposit = here === CHART.field && ['vault', 'outpost'].includes(kind)
+    }
     if (
       !committing &&
+      !(s.war && EXPANSION.includes(kind)) &&
       !s.choices.includes(kind) &&
       (s.council || !LEGACY_ARMORY.includes(kind)) &&
       kind !== 'ballista' &&
@@ -636,7 +1208,7 @@ export class Match {
     )
       return fail('Blueprint already used')
     if (s.reform) return fail('Knell is reforming')
-    for (const job of s.jobs) {
+    for (const job of this.orders) {
       const span = (size + DEFS[job.kind].size) / 2
       if (job !== committing && !job.repair && Math.abs(job.x - p.x) < span && Math.abs(job.y - p.y) < span)
         return fail('Construction already queued here')
@@ -644,6 +1216,7 @@ export class Match {
     const mobiles: Unit[] = []
     for (const u of s.units) {
       if (u.hp < 1 || !DEFS[u.kind].speed) continue
+      if (s.war && u.team === 2 && !committing && !this.visible(u)) continue
       mobiles.push(u)
       if (inside(u, p, size))
         return fail(
@@ -713,18 +1286,25 @@ export class Match {
     if (length + s.jobs.length > 24) return fail('Room for ' + (24 - s.jobs.length) + ' more segments')
     if (length <= 1) return first
     const fee = DEFS.fence.cost * length
-    const plan = new Nav(this.world, s.site)
+    const plan = new Nav(this.world, s.site, s.war ? this.hearts() : undefined)
     plan.blocked.set(this.nav.blocked)
     const actors: Point[] = s.units.filter((u) => u.hp > 0 && DEFS[u.kind].speed)
-    for (const job of s.jobs) {
+    const queue = this.orders
+    for (const job of queue) {
       if (job.repair) continue
       const d = DEFS[job.kind]
       if (d.speed) actors.push(job)
       else plan.set(job, d.size, true)
     }
     for (const [i, cell] of cells.entries()) {
-      if (s.jobs.some((j) => !j.repair && inside(cell, j, DEFS[j.kind].size)))
-        return fail('Already queued', i)
+      if (
+        s.war &&
+        (!this.known(cell) ||
+          !supply(s, cell) ||
+          this.world.frontier!.keeps.some((t, k) => !s.war!.captured[k] && within(t, cell, CITADEL_BUFFER)))
+      )
+        return fail('Outside known, safe territory', i)
+      if (queue.some((j) => !j.repair && inside(cell, j, DEFS[j.kind].size))) return fail('Already queued', i)
       if (actors.some((u) => inside(u, cell, 1))) return fail('A unit is in the way', i)
       if (!first.danger) first.danger = s.units.some((u) => u.team === 2 && u.hp > 0 && d2(u, cell) < 100)
       const conflict = plan.check(cell, 1, this.hero, actors)
@@ -748,7 +1328,15 @@ export class Match {
     const range = (BELL.range * w.n) / 192
     let leader: Unit | undefined
     for (const u of s.units) {
-      if (u.team !== 2 || u.hp <= 0 || u.diverted || DEFS[u.kind].elite || d2(u, b) > range * range) continue
+      if (
+        u.team !== 2 ||
+        u.hp <= 0 ||
+        u.diverted ||
+        u.assignment ||
+        DEFS[u.kind].elite ||
+        d2(u, b) > range * range
+      )
+        continue
       ids.push(u.id)
       if (!leader || this.nav.dist(u, home) < this.nav.dist(leader, home)) leader = u
     }
@@ -765,6 +1353,7 @@ export class Match {
   forecast(number: number): Wave {
     const { state: s, world: w } = this
     if (number === s.wave && s.status === 'wave' && s.wavePlan) return s.wavePlan
+    if (s.war) return siegeWave(s, number)
     const wave = Math.max(1, Math.min(number, WAVES.length))
     const spec = WAVES[wave - 1]!
     const gates = w.gates.map((_, i) => i)
@@ -837,12 +1426,14 @@ export class Match {
         const later = job.stock
           ? s.log
               .slice(job.stock.sequence + 1)
+              .filter((cmd) => !s.war || cmd.playerId === this.player)
               .filter(
                 (cmd) =>
                   cmd.action === 'refresh' ||
                   ((cmd.action === 'build' || cmd.action === 'upgrade') &&
                     cmd.payload.kind &&
-                    !BASIC.includes(cmd.payload.kind)),
+                    !BASIC.includes(cmd.payload.kind) &&
+                    !EXPANSION.includes(cmd.payload.kind)),
               )
           : []
         const reused = later.some((cmd) => cmd.action === 'refresh' || cmd.payload.kind === job.replacement)
@@ -863,18 +1454,26 @@ export class Match {
     s.echo += job.echo
     s.stats.spent -= job.cost
     if (job.id === this.hero.target) this.hero.target = 0
+    if (s.version >= 5 && !s.jobs.length && this.hero.order === 'auto') this.hero.anchor = point(this.hero)
   }
   command(action: string, payload: Payload = {}) {
     const { sequence, tick } = this.state
-    return this.apply({ tick, playerId: 1, sequence: sequence + 1, action, payload })
+    return this.apply({ tick, playerId: this.player, sequence: sequence + 1, action, payload })
   }
   apply(cmd: Command): string {
     const s = this.state
-    if (cmd.playerId !== 1 || cmd.tick !== s.tick || cmd.sequence !== s.sequence + 1)
+    if (
+      !Number.isInteger(cmd.playerId) ||
+      cmd.playerId < 1 ||
+      cmd.playerId > this.seats ||
+      cmd.tick !== s.tick ||
+      cmd.sequence !== s.sequence + 1
+    )
       return 'Stale or invalid command'
     if (s.status === 'won' || s.status === 'lost') return 'Match over'
-    const error = this.execute(cmd.action, cmd.payload)
+    const error = this.onBoard(cmd.playerId, () => this.execute(cmd.action, cmd.payload))
     if (error) return error
+    if (s.war && ['salvage', 'warp', 'upgrade'].includes(cmd.action)) this.sight!.refresh(s.units)
     s.sequence++
     s.log.push({ ...cmd, payload: JSON.parse(JSON.stringify(cmd.payload)) })
     return ''
@@ -891,6 +1490,115 @@ export class Match {
       s.bone -= amount
       s.echo -= echo
       s.stats.spent += amount
+    }
+    if (s.war) {
+      const war = s.war,
+        seat = war.seats[this.player - 1]
+      if (this.exploring) {
+        if (action === 'claim') {
+          if (!valid) return 'Choose a settlement'
+          const q = this.survey({ x, y })
+          if (!q.ok) return q.reason
+          seat.claim = point(q)
+          h.dest = null
+          h.focus = 0
+          return ''
+        }
+        if (action === 'unclaim' && seat.claim) {
+          seat.claim = null
+          return ''
+        }
+        if (!['eclipse', 'move'].includes(action)) return 'Wait for all Hearts to be founded'
+      }
+      if (action === 'eclipse' && this.player !== 1) return 'Only the host can change difficulty'
+      if (
+        u &&
+        [
+          'upgrade',
+          'repair',
+          'salvage',
+          'release',
+          'priority',
+          'postRally',
+          'autoGuard',
+          'cancelTrain',
+        ].includes(action) &&
+        !this.owns(u)
+      )
+        return 'Another keeper commands this ally'
+      if (action === 'rebuild') {
+        if (!u || u.kind !== 'crypt' || u.hp || !war.seats[u.owner - 1].planted)
+          return 'Choose a fallen Heart'
+        if (s.reform || s.jobs.length >= 24 || this.orders.some((j) => j.repair === u.id))
+          return 'Reconstruction unavailable or already queued'
+        if (s.bone < 110) return 'Need ' + (110 - s.bone) + ' more Bone'
+        pay(110)
+        s.jobs.push({
+          ...point(u),
+          id: s.nextId++,
+          kind: 'crypt',
+          cost: 110,
+          repair: u.id,
+          progress: 0,
+          echo: 0,
+          rebuild: true,
+        })
+        return ''
+      }
+      if (action === 'train') {
+        if (!u) return 'Select a post or barracks'
+        return this.train(u, kind)
+      }
+      if (action === 'cancelTrain') {
+        if (!u?.drill) return 'No training to cancel'
+        s.bone += u.drill.cost
+        s.stats.spent -= u.drill.cost
+        u.drill = undefined
+        return ''
+      }
+      if (action === 'postRally') {
+        if (!u || !commandPost(u) || u.hp <= 0) return 'Select a post or barracks'
+        if (p.clear === true) {
+          u.rallyPoint = undefined
+          return ''
+        }
+        if (!valid || this.nav.dist({ x, y }, this.nav.fields[0]) < 0)
+          return 'Choose open ground for recruits'
+        u.rallyPoint = { x, y }
+        return ''
+      }
+      if (action === 'autoGuard') {
+        if (!u || u.kind !== 'barracks' || u.hp <= 0) return 'Select an allied barracks'
+        u.disabled = !u.disabled
+        return ''
+      }
+      if (action === 'attack' && u && !this.visible(u)) return 'Scout the target first'
+    }
+    if (s.version >= 5 && (action === 'formation' || action === 'group')) {
+      const seat = this.company
+      if (action === 'formation') {
+        if (!p.formation || !['ranks', 'line', 'wedge'].includes(p.formation)) return 'Choose formation'
+        if (!s.war) s.company = seat
+        seat.formation = p.formation
+        return ''
+      }
+      if (action === 'group') {
+        if (
+          !Number.isInteger(p.index) ||
+          p.index! < 0 ||
+          p.index! > 2 ||
+          !p.ids?.length ||
+          new Set(p.ids).size !== p.ids.length ||
+          p.ids.some((id) => {
+            const a = this.ids.get(id)
+            return !a || !this.owns(a) || a.hp < 1 || !isTroop(a.kind)
+          })
+        )
+          return 'Select a group of your troops'
+        if (!s.war) s.company = seat
+        seat.groups[p.index!] = p.ids.slice()
+        return ''
+      }
     }
     switch (action) {
       case 'eclipse':
@@ -945,7 +1653,7 @@ export class Match {
         c.ranks[i]++
         if (i === 1 && c.ranks[i] === 1) {
           for (const unit of s.units)
-            if (unit.team === 1 && unit.hp > 0) {
+            if (this.owns(unit) && unit.hp > 0) {
               const hp = reinforced(s, unit.kind)
               unit.maxHp += hp
               unit.hp += hp
@@ -974,7 +1682,11 @@ export class Match {
           !s.council ||
           !u ||
           u.hp <= 0 ||
-          !(u.kind === 'gatehouse' || (u === this.crypt && this.hasWaystone()))
+          !(
+            u.kind === 'gatehouse' ||
+            (s.war && (u.kind === 'crypt' || (u.kind === 'outpost' && u.linked))) ||
+            (u === this.crypt && this.hasWaystone())
+          )
         )
           return 'Choose a Waystone'
         if (s.reform || s.jobs.length || h.ability || u.refit) return 'Finish work and wait for Knell'
@@ -990,7 +1702,13 @@ export class Match {
         h.windup = 0
         h.moving = false
         if (u.path === 1 && u.kind === 'gatehouse') this.heal(h, 150, u.id)
-        s.council.warp = Math.round(travelTime(u) * HZ)
+        s.council.warp = Math.round((s.war && u.kind !== 'gatehouse' ? 22 : travelTime(u)) * HZ)
+        if (s.version >= 5) {
+          h.anchor = undefined
+          h.pursue = undefined
+          h.patrol = undefined
+          h.chaseOrigin = undefined
+        }
         this.fx('warp', h, h, 18, 1.7)
         break
       }
@@ -998,7 +1716,8 @@ export class Match {
         const pick = p.index!
         if (!Number.isInteger(pick) || !RELICS[pick] || s.relics?.includes(pick))
           return 'Choose a different relic'
-        if (!relicCount(s)) return 'Clear wave 4 or 8 to earn a relic'
+        if (!relicCount(s))
+          return s.war ? 'Explore ruins or clear wave 4 or 8' : 'Clear wave 4 or 8 to earn a relic'
         ;(s.relics ??= []).push(pick)
         if (pick === 0) {
           s.bells = s.bells.map((t) => Math.ceil(t * 0.75))
@@ -1139,6 +1858,7 @@ export class Match {
           else if (u.level === 3) u.temper = p.index as 0 | 1
           else if (u.level === 4) u.bond = p.index
           u.level++
+          if (s.war && u.kind === 'outpost') reconnect(s)
           u.maxHp += gain
           u.hp += gain
           if (s.status === 'wave' && refitSeconds(u)) {
@@ -1202,7 +1922,9 @@ export class Match {
           s.lockout = Math.ceil(BELL.lockout * factor)
           if (s.version >= 2 || s.updated) (s.songs ??= [0, 0, 0])[i] = rank(s, 2) >= 3 ? 20 * HZ : SONG_TICKS
           if (s.council) {
-            const vaults = s.units.filter((t) => t.kind === 'vault' && t.hp > 0 && t.path === 1)
+            const vaults = s.units.filter(
+              (t) => this.owns(t) && t.kind === 'vault' && t.hp > 0 && t.path === 1,
+            )
             const bounty = 24 * vaults.length
             for (const v of vaults) {
               const row = s.ledger?.rows[v.id]
@@ -1227,6 +1949,9 @@ export class Match {
         s.chime = h.path === 0 ? 180 : CHIME.cooldown
         break
       }
+      case 'march':
+      case 'patrol':
+      case 'guard':
       case 'move':
       case 'hold':
       case 'rally':
@@ -1234,21 +1959,54 @@ export class Match {
         if (!Array.isArray(p.ids) || !p.ids.length || new Set(p.ids).size !== p.ids.length)
           return 'Select Knell or a squad'
         const allies = p.ids.map((id) => this.ids.get(id))
-        if (allies.some((a) => !a || a.team !== 1 || a.hp <= 0 || !DEFS[a.kind].speed))
+        if (s.version < 5 && ['guard', 'march', 'patrol'].includes(action)) return 'Unavailable order'
+        if (allies.some((a) => !a || !this.owns(a) || a.hp <= 0 || !DEFS[a.kind].speed))
           return 'Select living allies'
         if (action === 'attack' && (!u || u.hp <= 0 || u.team !== 2)) return 'Select a living enemy'
-        if (action === 'move' || action === 'rally') {
+        const moving = ['move', 'rally', 'march', 'patrol'].includes(action)
+        if (moving) {
           if (!valid || this.nav.dist({ x, y }, this.nav.fields[0]!) < 0) return 'Unreachable ground'
+          if (
+            this.exploring &&
+            s.war?.seats.some(
+              (seat, i) => i !== this.player - 1 && seat.claim && inside({ x, y }, seat.claim, 4),
+            )
+          )
+            return 'A teammate has reserved this Heart site'
         }
         if (allies.includes(h) && s.jobs.length) return 'Finish or cancel queued work first'
+        if (s.war && this.exploring) s.war.seats[this.player - 1].claim = null
+        const style = this.company.formation
         const slots =
-          (action === 'move' || action === 'rally') && allies.length > 1
-            ? this.formation({ x, y }, allies.length)
+          moving && allies.length > 1
+            ? style && style !== 'ranks'
+              ? formationSlots(
+                  { x, y },
+                  allies[0]!,
+                  allies.length,
+                  style,
+                  (t) =>
+                    t.x >= 0 &&
+                    t.y >= 0 &&
+                    t.x < s.n &&
+                    t.y < s.n &&
+                    this.nav.dist(t, this.nav.fields[0]) >= 0 &&
+                    this.clearLine({ x, y }, t),
+                )
+              : this.formation({ x, y }, allies.length)
             : []
         for (const [i, a] of (allies as Unit[]).entries()) {
           a.order = action
           a.focus = action === 'attack' ? u!.id : 0
-          a.dest = action === 'move' || action === 'rally' ? { x, y } : null
+          a.dest = moving ? { x, y } : null
+          if (s.version >= 5) {
+            a.anchor = point(a)
+            a.pursue = undefined
+            a.chaseOrigin = undefined
+            a.fallbackAt = undefined
+            a.patrol = action === 'patrol' ? [point(a), { x, y }] : undefined
+            a.lineSlot = action === 'patrol' ? slots[i] : undefined
+          }
           a.formation = slots[i]
           if (!a.ability) a.windup = 0
         }
@@ -1320,7 +2078,20 @@ export class Match {
   private remove(u: Unit) {
     const s = this.state
     u.hp = 0
+    if (u.drill) {
+      s.bone += u.drill.cost
+      s.stats.spent -= u.drill.cost
+      u.drill = undefined
+    }
+    if (u.assignment) this.resolveTerritory(u)
     if (u === this.hero) {
+      if (s.version >= 5) {
+        u.anchor = undefined
+        u.pursue = undefined
+        u.patrol = undefined
+        u.lastHitBy = undefined
+        u.chaseOrigin = undefined
+      }
       s.reform = 9 * HZ
       s.stats.deaths++
       u.windup = 0
@@ -1332,6 +2103,15 @@ export class Match {
       return
     }
     if (u === this.crypt) {
+      if (s.war && this.hearts().length) {
+        this.forPlayers(() => {
+          for (let i = this.state.jobs.length - 1; i >= 0; i--)
+            if (this.state.jobs[i].repair === u.id) this.cancel(i)
+        })
+        this.rebuildNav()
+        this.note('Keeper ' + u.owner + ' lost a Heart · Open Bases to rebuild')
+        return
+      }
       s.status = 'lost'
       return
     }
@@ -1343,14 +2123,37 @@ export class Match {
       this.paths.clear()
     }
     this.ids.delete(u.id)
+    if (s.war && commandPost(u)) reconnect(s)
   }
-  private hurt(u: Unit, value: number, from = 0) {
+  assaulting(index: number) {
+    const home = this.world.frontier!.keeps[index]
+    return this.state.units.some(
+      (t) => t.hp > 0 && t.team === 1 && DEFS[t.kind].speed && within(home, t, SIEGE_RADIUS),
+    )
+  }
+  private hurt(u: Unit, value: number, from = 0): void {
     if (u.hp <= 0) return
+    if (this.seats > 1) {
+      const owner =
+        u.team === 1 ? u.owner : this.ids.get(from)?.owner || this.state.ledger?.rows[from]?.owner || 1
+      if (owner !== this.player) return this.onBoard(owner, () => this.hurt(u, value, from))
+    }
+    if (u.assignment?.type === 'boss' && !this.assaulting(u.assignment.fort)) {
+      if (u.flash <= 0) {
+        this.fx('block', u, u, 9)
+        u.flash = 6
+      }
+      return
+    }
+    if (this.state.version >= 5 && from && this.ids.get(from)?.team !== u.team) {
+      u.lastHitBy = from
+      u.lastHitAt = this.state.tick
+    }
     if (this.state.stats.firstContact < 0)
       this.state.stats.firstContact = this.state.tick - this.state.waveStart
     if (this.state.council) {
       if (u.team === 1) {
-        if (u.temper === 1 && ['vault', 'crypt', 'gatehouse'].includes(u.kind))
+        if (u.temper === 1 && ['vault', 'crypt', 'gatehouse', 'outpost', 'barracks'].includes(u.kind))
           value = Math.round(value * 0.75)
         if (hasAura(u, 1)) value = Math.round(value * 0.8)
         value = Math.max(1, value - armor(u))
@@ -1414,6 +2217,11 @@ export class Match {
         u.hp = u.maxHp
         u.focus = u.windup = u.cooldown = u.stun = u.target = 0
         u.order = 'auto'
+        if (s.version >= 5) {
+          u.anchor = point(p)
+          u.pursue = undefined
+          u.patrol = undefined
+        }
         u.dest = null
         u.formation = undefined
         u.moving = false
@@ -1482,11 +2290,16 @@ export class Match {
     }
     h.facing = angle(h, job)
     h.target = job.id
-    if (++job.progress < duration(s, job.kind, !!job.repair)) return
+    if (++job.progress < jobDuration(s, job)) return
     if (job.repair) {
       const target = this.ids.get(job.repair)
-      if (!target || target.hp <= 0) return error('Repair target lost')
+      if (!target || (!target.hp && !job.rebuild) || (job.rebuild && target.hp > 0))
+        return error('Repair target lost')
       target.hp = target.maxHp
+      if (job.rebuild) {
+        this.rebuildNav()
+        this.note('Heart restored · Keeper ' + target.owner)
+      }
       this.fx('build', target, target, 13)
     } else {
       const preview = this.preview(job.kind, job.x, job.y, job)
@@ -1497,13 +2310,322 @@ export class Match {
       }
       const u = this.add(job.kind, job)
       u.bonus = preview.bonus
+      if (s.war && commandPost(u)) reconnect(s)
       this.fx('build', u, u, 15)
       s.stats.built++
     }
     s.jobs.shift()
     h.target = 0
+    if (s.version >= 5) h.anchor = point(h)
+  }
+  private navigate(u: Unit, p: Point, stop = 0.27, local = false) {
+    const d = d2(u, p)
+    if (d <= sq(stop)) return true
+    if (d <= 18 * 18 && this.clearLine(u, p)) {
+      this.walk(u, p)
+      return true
+    }
+    if (local) {
+      const step = this.skirmish.first(this.nav, u, p, Math.max(0.73, stop))
+      if (!step) return false
+      this.walk(u, step)
+      return true
+    }
+    const field = this.field(p)
+    if (this.nav.dist(u, field) < 0) return false
+    this.walk(u, this.nav.next(u, field))
+    return true
+  }
+  private retaliation(u: Unit) {
+    return u.lastHitBy && this.state.tick - (u.lastHitAt ?? 0) < HZ * 3
+      ? this.ids.get(u.lastHitBy)
+      : undefined
+  }
+  /** Do not spend an entire march firing at an invulnerable commander.
+   * Enter the ward unless a friendly has already broken it. A guarding
+   * unit stays on its post when the ward lies beyond its leash. */
+  private approachWard(u: Unit, enemy: Unit) {
+    const a = enemy.assignment
+    if (a?.type !== 'boss' || within(u, a.home, SIEGE_RADIUS) || this.assaulting(a.fort)) return false
+    if (u.order === 'hold') return true
+    if (
+      (u.order === 'auto' || u.order === 'guard') &&
+      u.anchor &&
+      !within(u.anchor, a.home, interceptLimit(u) + SIEGE_RADIUS - 1)
+    )
+      return false
+    if (!this.navigate(u, a.home, SIEGE_RADIUS - 1, true)) this.navigate(u, a.home, SIEGE_RADIUS - 1)
+    return true
+  }
+  private hostilePost(u: Unit) {
+    const guard = u.assignment!,
+      home = guard.home,
+      patrol = guard.type === 'patrol'
+    const tether = patrol ? 12 : guard.type === 'boss' ? 6 : 15
+    const range = reach(u, this.state)
+    const near = this.grid.closest(u, range, 1, false, undefined, !!u.cooldown)
+    if (near) {
+      this.aim(u, near)
+      return
+    }
+    if ((u.id + this.state.tick) % 5 === 0 || !u.pursue) {
+      const danger = this.retaliation(u)
+      const t =
+        this.grid.closest(u, patrol ? 8 : 11, 1) ??
+        (danger && danger.hp > 0 && within(u, danger, 14) ? danger : undefined)
+      u.pursue = t && within(home, t, tether + range) ? t.id : 0
+    }
+    const foe = this.ids.get(u.pursue ?? 0)
+    if (foe && foe.hp && within(u, home, tether) && within(foe, home, tether + range)) {
+      if (
+        this.navigate(
+          u,
+          foe,
+          Math.max(0.6, range - 0.25) + (!DEFS[foe.kind].speed ? DEFS[foe.kind].size * 0.5 : 0),
+          true,
+        )
+      )
+        return
+    }
+    u.pursue = undefined
+    if (patrol && guard.route) {
+      const next = guard.leg ? home : guard.route
+      if (within(u, next, 1.15)) guard.leg = !guard.leg
+      else this.navigate(u, next, 1, true)
+    } else if (!within(u, home, guard.type === 'boss' ? 1 : 5)) {
+      this.navigate(u, home, guard.type === 'boss' ? 0.5 : 4, true)
+    }
+  }
+  private invader(u: Unit) {
+    const s = this.state
+    if (u.goal >= 0) {
+      const field = this.nav.fields[u.goal + 1]
+      if (this.nav.dist(u, field) > 0) {
+        this.walk(u, this.nav.next(u, field))
+        return
+      }
+      u.goal = -1
+    }
+    if (u.kind === 'acolyte' && !u.cooldown) {
+      let wounded: Unit | undefined
+      this.grid.visit(u, 7.2, 2, (a) => {
+        if (a !== u && a.hp < a.maxHp && (!wounded || a.hp / a.maxHp < wounded.hp / wounded.maxHp))
+          wounded = a
+      })
+      if (wounded) {
+        this.aim(u, wounded)
+        return
+      }
+    }
+    if (u.assignment) {
+      this.hostilePost(u)
+      return
+    }
+    const home = this.nav.fields[0],
+      range = reach(u, s)
+    // A unit between blows only needs contact, not a new ranked target.
+    const near = this.grid.closest(u, range, 1, false, undefined, !!u.cooldown)
+    if (near) {
+      u.pressure = (u.pressure ?? 0) + 1
+      // Fights can divert a column briefly, but a decoy cannot pin it forever.
+      if (u.pressure > HZ * 5) {
+        if (u.cooldown && this.nav.dist(u, home) > 0) {
+          this.walk(u, this.nav.next(u, home))
+          return
+        }
+        for (let i = 1; i <= this.seats; i++) {
+          const heart = this.heart(i)
+          if (heart.hp > 0 && edgeDistance2(u, heart) <= sq(range)) {
+            this.aim(u, heart)
+            return
+          }
+        }
+      }
+      if (u.kind === 'sapper' && DEFS[near.kind].speed) {
+        let structure: Unit | undefined
+        this.grid.visit(u, range + 2, 1, (v) => {
+          if (!DEFS[v.kind].speed && edgeDistance2(u, v) <= sq(range)) structure = v
+        })
+        if (structure) {
+          this.aim(u, structure)
+          return
+        }
+      }
+      this.aim(u, near)
+      return
+    }
+    // Melee troops cut across a lane to intercept a nearby intruder.
+    // Keep pursuit bounded in time, distance and path progress.
+    if ((u.pressure ?? 0) < HZ * 5) {
+      if ((s.tick + u.id) % 7 === 0) {
+        let best = Infinity,
+          target = 0
+        const danger = this.retaliation(u)
+        const here = this.nav.dist(u, home),
+          search = Math.max(
+            danger ? 9 : 0,
+            u.kind === 'hound' ? 7.8 : u.kind === 'sapper' ? 8 : Math.max(6, range + 1.5),
+          )
+        this.grid.visit(u, search, 1, (t, distance) => {
+          const mobile = DEFS[t.kind].speed > 0
+          if (!mobile && u.kind !== 'sapper') return
+          if (mobile && t !== danger && this.nav.dist(t, home) > here + 2.5) return
+          const score = distance + (mobile && u.kind === 'sapper' ? 75 : 0) - (t === danger ? 36 : 0)
+          if (score < best) {
+            best = score
+            target = t.id
+          }
+        })
+        u.pursue = target
+      }
+      const focus = this.ids.get(u.pursue ?? 0)
+      if (focus && focus.hp > 0 && within(focus, u, 9)) {
+        u.pressure = (u.pressure ?? 0) + 1
+        if (DEFS[focus.kind].speed && this.clearLine(u, focus)) {
+          this.walk(u, focus)
+          return
+        }
+        if (
+          this.navigate(
+            u,
+            focus,
+            Math.max(0.7, range - 0.22) + (DEFS[focus.kind].speed ? 0 : DEFS[focus.kind].size / 2),
+            true,
+          )
+        )
+          return
+      }
+    }
+    // Recover attention between skirmishes, never while a decoy is
+    // actively engaging this column.
+    if (u.pressure && (!u.pursue || !this.ids.get(u.pursue)?.hp || !within(u, this.ids.get(u.pursue)!, 9)))
+      u.pressure = Math.max(0, u.pressure - 2)
+    this.walk(u, this.nav.next(u, home))
+  }
+  private fieldTroop(u: Unit) {
+    const s = this.state
+    const strict = u.order === 'hold',
+      support = supportKind(u.kind)
+    const range = reach(u, s),
+      heal = u.kind === 'mender'
+    if (u.order === 'attack' && !this.ids.get(u.focus)?.hp) {
+      u.order = 'guard'
+      u.focus = 0
+      u.anchor = point(u)
+    }
+    const focus = u.focus ? this.ids.get(u.focus) : undefined
+    const attacking = u.order === 'attack' && focus && !support
+    const marching = u.order === 'patrol' || u.order === 'rally' || u.order === 'march'
+    if (!u.anchor) u.anchor = point(u)
+    if (attacking) {
+      if (this.approachWard(u, focus)) return
+      if (d2(u, focus) > sq(range + 0.28)) {
+        if (!this.navigate(u, focus, range - 0.1)) u.focus = 0
+      } else this.aim(u, focus)
+      return
+    }
+    const forced = u.order === 'move' || (u.order === 'attack' && support)
+    if (support && u.order === 'attack' && focus && d2(u, focus) > sq(6.3)) {
+      this.navigate(u, focus, 6)
+      return
+    }
+    const spot = marching ? (u.chaseOrigin ?? u) : u.anchor
+    const danger = this.retaliation(u)
+    let target: Unit | undefined
+    if (!forced || (support && u.order === 'attack')) {
+      if (heal && !u.cooldown) this.healPulse(u)
+      const radius = strict
+        ? range + 0.3
+        : Math.max(interceptRange(u), range + 0.5, !support && danger ? interceptLimit(u) : 0)
+      const range2 = range * range,
+        leash = interceptLimit(u)
+      let best = Infinity
+      if (support) {
+        this.grid.visit(u, radius, 1, (t, distance) => {
+          if (t === u || !t.hp || (!DEFS[t.kind].speed && distance > range2)) return
+          if (heal ? t.hp >= t.maxHp : t.shield >= 135) return
+          if (distance > range2 && ((!heal && t.hp === t.maxHp && !t.flash) || marching)) return
+          if (!marching && distance > range2 && !within(t, spot, leash)) return
+          const need = heal ? (t.hp / t.maxHp) * 60 : t.shield * 0.6
+          const score = need + (t.flash > 0 ? -20 : 0) + distance * 0.2 + (DEFS[t.kind].speed ? 0 : 12)
+          if (score < best) {
+            best = score
+            target = t
+          }
+        })
+      } else {
+        const reach2 = sq(range + 0.3),
+          notice2 = sq(Math.max(range + 0.32, interceptRange(u)))
+        const specialty = u.kind,
+          prior = u.pursue
+        const loneHeart = this.seats === 1 ? this.crypt.id : 0
+        this.grid.visit(u, radius, 2, (t, distance) => {
+          if (!strict && distance > range2 && !within(t, spot, leash)) return
+          if (t !== danger && distance > notice2) return
+          const vulnerable = t.kind === 'acolyte' || (t.kind === 'herald' && !t.marked && !t.diverted)
+          let score = distance + (t.id === prior ? -7 : 0) - (t === danger ? 18 : 0)
+          if (t.windup && (loneHeart ? t.target === loneHeart : this.ids.get(t.target)?.kind === 'crypt'))
+            score -= 35
+          if (distance <= reach2) score -= 65
+          if (specialty === 'ranger' && DEFS[t.kind].elite) score -= 90
+          if (specialty === 'siege' && t.assignment?.type === 'boss') score -= 250
+          if (specialty === 'hexer' && (t.kind === 'bulwark' || vulnerable) && !t.marked) score -= 65
+          if (specialty === 'reaper' && t.hp < t.maxHp * 0.3) score -= 13
+          if (vulnerable) score -= 9
+          if (score < best) {
+            best = score
+            target = t
+          }
+        })
+      }
+    }
+    if (support && u.cooldown && marching) target = undefined
+    if (target && !support && !strict && this.approachWard(u, target)) {
+      u.pursue = target.id
+      return
+    }
+    if (target && within(u, target, range + (support ? 0 : 0.32))) {
+      u.pursue = target.id
+      if (!heal) this.aim(u, target)
+      return
+    }
+    if (!strict && !forced && target && !u.refit && (!u.fallbackAt || u.fallbackAt <= s.tick)) {
+      if (!within(u, spot, interceptLimit(u))) u.fallbackAt = s.tick + HZ
+      else if (this.navigate(u, target, range - 0.2, true)) {
+        if (marching && !u.chaseOrigin) u.chaseOrigin = point(u)
+        u.pursue = target.id
+        return
+      }
+    }
+    u.pursue = undefined
+    if (strict) return
+    if (u.chaseOrigin && marching) {
+      if (!within(u, u.chaseOrigin, interceptLimit(u) - 1)) u.fallbackAt = s.tick + HZ * 2
+      u.chaseOrigin = undefined
+    }
+    if (u.dest) {
+      const slot = u.formation
+      const step = slot && this.clearLine(u, slot) && within(u, slot, 19) ? slot : u.dest
+      const arrive = slot && step === slot ? 0.34 : 0.13
+      if (!within(u, step, arrive) && this.navigate(u, step, arrive)) return
+      if (u.order === 'patrol' && u.patrol) {
+        const returning = u.dest.x === u.patrol[1].x && u.dest.y === u.patrol[1].y
+        u.dest = point(u.patrol[returning ? 0 : 1])
+        u.formation = returning ? undefined : u.lineSlot
+      } else {
+        u.order = u.order === 'rally' ? 'hold' : 'guard'
+        u.anchor = point(u)
+        u.dest = null
+        u.formation = undefined
+      }
+      return
+    }
+    if (!within(u, spot, 0.65)) {
+      if (!this.navigate(u, spot, 0.4, true) && !this.navigate(u, spot, 0.4)) u.anchor = point(u)
+    }
   }
   private enemy(u: Unit) {
+    if (this.state.version >= 5) return this.invader(u)
     if (u.goal >= 0 && this.nav.dist(u, this.nav.fields[u.goal + 1]) === 0) u.goal = -1
     const advance = () => this.walk(u, this.nav.next(u, this.nav.fields[u.goal + 1]))
     if (u.goal >= 0) {
@@ -1544,6 +2666,13 @@ export class Match {
   private defend(u: Unit) {
     const d = DEFS[u.kind]
     if (!d.range || d.attack === 'aura' || u.refit) return
+    if (
+      this.state.version >= 5 &&
+      (isTroop(u.kind) ||
+        (u === this.hero &&
+          (this.state.war || !this.state.tutorial || ['guard', 'march', 'patrol'].includes(u.order))))
+    )
+      return this.fieldTroop(u)
     if (d.attack === 'mend') {
       if (!u.cooldown) this.healPulse(u)
       return
@@ -1670,6 +2799,35 @@ export class Match {
       return
     }
     switch (d.attack) {
+      case 'revive':
+        if (t && t.team === 2 && within(t, u, 8)) {
+          this.heal(t, 38)
+          this.fx('acolyte', u, t, 12)
+        } else if (t && t.team === 1 && edgeDistance2(u, t) <= sq(d.range + 1)) {
+          this.hurt(t, damage, u.id)
+          this.fx('acolyte', u, t, 10, 0, 1)
+        }
+        break
+      case 'judgment':
+        this.fx('inquisitor', u, end, 14, 5.7)
+        this.grid.visit(end, 6, 1, (v) => {
+          if (Math.abs(end.x - v.x) <= 1.3 || Math.abs(end.y - v.y) <= 1.3) this.hurt(v, damage, u.id)
+        })
+        break
+      case 'quake':
+        this.fx('colossus', u, u, 16, 8)
+        this.grid.visit(u, 8, 1, (v) => {
+          if (d2(u, v) >= 2.35 ** 2) {
+            this.hurt(v, damage, u.id)
+            if (v.hp > 0) v.stun = Math.max(v.stun, 12)
+          }
+        })
+        break
+      case 'demolish':
+        this.fx(u.kind, u, end, 12, d.range)
+        if (t && edgeDistance2(u, t) <= sq(d.range + 0.9))
+          this.hurt(t, damage * (DEFS[t.kind].speed ? 1 : 3), u.id)
+        break
       case 'cut':
       case 'spear':
         this.fx(u.kind, u, end, 8, reach(u, this.state))
@@ -1843,7 +3001,7 @@ export class Match {
       }
       case 'sun':
         this.fx(u.kind, u, end, 12, 3.4)
-        this.grid.visit(end, 3.4, 1, (v) => this.hurt(v, damage))
+        this.grid.visit(end, 3.4, 1, (v) => this.hurt(v, damage, u.id))
         break
       case 'charge': {
         const r = reach(u, this.state) + 1
@@ -1869,7 +3027,7 @@ export class Match {
     return hits
   }
   private project(u: Unit, b: Point, damage: number, duration: number, radius: number, target = u.target) {
-    const kind = PROJECTILE[DEFS[u.kind].attack] ?? u.kind
+    const kind = u.kind === 'siege' ? 'siege' : (PROJECTILE[DEFS[u.kind].attack] ?? u.kind)
     this.fx(kind, u, b, duration, radius, kind === 'ranger' || kind === 'roost' ? target : 0)
     this.state.shots.push({
       kind,
@@ -1880,6 +3038,7 @@ export class Match {
       due: this.state.tick + duration,
       target,
       ...(kind === 'ballista' && u.path === 0 ? { maxHits: pierces(u) } : {}),
+      ...(kind === 'siege' ? { siege: u.path === 0 ? 3 : 2 } : {}),
       ...(kind === 'cantor' && u.path === 1 ? { healing: 45 } : {}),
       source: u.id,
       radius,
@@ -1904,7 +3063,7 @@ export class Match {
           bannerHit(Math.atan2(Math.sin(a), Math.cos(a)))
         ) {
           p.hits.push(t.id)
-          this.hurt(t, p.damage)
+          this.hurt(t, p.damage, p.source)
         }
       })
       return
@@ -1934,7 +3093,7 @@ export class Match {
       if (along < start - pad || along > end + pad || Math.abs(dx * y - dy * x) > p.radius) return
       if (charge || !this.state.council) {
         p.hits.push(t.id)
-        this.hurt(t, p.damage)
+        this.hurt(t, p.damage, p.source)
       } else contacts.push({ unit: t, along })
     })
     for (const { unit } of contacts.sort((a, b) => a.along - b.along || a.unit.id - b.unit.id)) {
@@ -1962,11 +3121,14 @@ export class Match {
         if (t && t.hp > 0) this.hurt(t, p.damage, p.source)
         break
       case 'archer':
-        if (t && d2(t, end) < sq(1.5)) this.hurt(t, p.damage)
+        if (t && d2(t, end) < sq(1.5)) this.hurt(t, p.damage, p.source)
         break
+      case 'siege':
       case 'mortar':
         this.fx('hit', end, end, 11, p.radius)
-        this.grid.visit(end, p.radius, 2, (v) => this.hurt(v, p.damage, p.source))
+        this.grid.visit(end, p.radius, 2, (v) =>
+          this.hurt(v, p.damage * (DEFS[v.kind].elite ? (p.siege ?? 1) : 1), p.source),
+        )
         break
       case 'cantor':
         if (t && t.hp > 0) {
@@ -2050,8 +3212,12 @@ export class Match {
       if (u.auras) u.auras = 0
       if (u.boost) u.boost = 0
       if (pulse && u.hp > 0 && s.songs?.[1]) this.heal(u, 10)
+      if (pulse && u.hp > 0 && s.war?.captured[1] && DEFS[u.kind].speed) this.heal(u, 5)
     }
-    if (pulse && this.crypt.path === 1) this.heal(this.crypt, 10, this.crypt.id)
+    if (pulse)
+      this.forPlayers(() => {
+        if (this.crypt.path === 1) this.heal(this.crypt, 10, this.crypt.id)
+      })
     if (s.council)
       for (const source of s.units)
         if (source.hp > 0 && !source.refit && source.bond !== undefined) {
@@ -2063,8 +3229,8 @@ export class Match {
     // Do not compound auras. The largest nearby beacon supplies the bonus.
     for (const source of s.units)
       if (source.hp > 0 && source.kind === 'beacon' && !source.refit) {
-        const bonus = power(s, source)
-        this.grid.visit(source, reach(source, s), 1, (t) => {
+        const bonus = power(this.board(source.owner), source)
+        this.grid.visit(source, reach(source, this.board(source.owner)), 1, (t) => {
           if (['shield', 'mend', 'aura', 'none'].includes(DEFS[t.kind].attack)) return
           t.boost = Math.max(bonus, t.boost ?? 0)
         })
@@ -2073,12 +3239,12 @@ export class Match {
   }
   private income() {
     const s = this.state
-    const crypt = incomeFrom(this.crypt)
+    const crypt = this.crypt.hp > 0 ? incomeFrom(this.crypt) : 1
     const row = s.ledger?.rows[this.crypt.id]
     if (row) row.bone += crypt
     let income = crypt + this.hearthIncome()
     for (const u of s.units)
-      if (u.kind === 'vault' && u.hp > 0) {
+      if (this.owns(u) && (u.kind === 'vault' || (u.kind === 'outpost' && u.linked)) && u.hp > 0) {
         const gain = incomeFrom(u)
         const vault = s.ledger?.rows[u.id]
         if (vault) vault.bone += gain
@@ -2089,7 +3255,7 @@ export class Match {
     s.stats.earned += income
   }
   private homePoint() {
-    const c = this.crypt
+    const c = this.crypt.hp ? this.crypt : (this.hearts()[0] ?? this.crypt)
     for (let r = 3; r < 16; r++)
       for (let i = 0; i < 8 * r; i++) {
         const a = (i * Math.PI) / (4 * r)
@@ -2105,33 +3271,51 @@ export class Match {
       u.px = u.x = jitter.x
       u.py = u.y = jitter.y
     }
+    if (this.state.war) u.invading = true
     this.state.stats.spawned++
     return u
   }
   private clean() {
     const s = this.state
     let i = 0
-    for (const u of s.units) if (u.hp > 0 || u.id < 3) s.units[i++] = u
+    for (const u of s.units) if (u.hp > 0 || u.id <= this.seats * 2) s.units[i++] = u
     s.units.length = i
   }
-  step() {
+  step(): void {
+    if (this.player !== 1) {
+      this.onBoard(1, () => this.step())
+      return
+    }
     const s = this.state
     if (s.status === 'won' || s.status === 'lost') return
     ++s.tick
-    if (s.tick % HZ === 0 && !s.tutorial) this.income()
-    if (s.council?.warp) s.council.warp--
+    if (this.exploring) {
+      this.surveyTick()
+      return
+    }
+    if (s.tick % HZ === 0 && !s.tutorial) this.forPlayers(() => this.income())
+    for (const a of this.views) {
+      if (a.chime) a.chime--
+      if (a.council?.warp) a.council.warp--
+    }
     if (s.council) for (const u of s.units) if (u.refit) u.refit--
-    if (s.chime) s.chime--
     if (s.lockout) s.lockout--
     for (let i = 0; i < 3; i++) if (s.bells[i]!) s.bells[i]!--
-    if (s.reform && --s.reform === 0) {
-      const h = this.hero,
-        p = this.homePoint()
-      h.x = h.px = p.x
-      h.y = h.py = p.y
-      h.hp = h.maxHp
-      this.fx('reform', h, h, 21)
-    }
+    this.forPlayers(() => {
+      const a = this.state
+      if (a.reform && --a.reform === 0) {
+        const h = this.hero,
+          p = this.homePoint()
+        h.x = h.px = p.x
+        h.y = h.py = p.y
+        h.hp = h.maxHp
+        if (s.version >= 5) {
+          h.anchor = point(h)
+          h.pursue = undefined
+        }
+        this.fx('reform', h, h, 21)
+      }
+    })
     if (s.status === 'prep' && !s.tutorial && --s.countdown <= 0) this.start()
     while (s.spawns.length && s.spawns[0]!.at <= s.tick) {
       const spawn = s.spawns.shift()!
@@ -2162,16 +3346,17 @@ export class Match {
         continue
       }
       if (u.cooldown) u.cooldown--
+      if (u.owner > 1) this.selectSeat(u.owner)
       if (u.windup) {
         if (--u.windup === 0) this.fire(u)
-        continue
-      }
-      if (u.team === 2) this.enemy(u)
-      else if (u === this.hero && s.jobs.length) this.work(s.jobs[0]!)
+      } else if (u.team === 2) this.enemy(u)
+      else if (u === this.hero && this.state.jobs.length) this.work(this.state.jobs[0])
+      else if (commandPost(u)) this.recruiting(u)
       else this.defend(u)
+      if (this.player !== 1) this.selectSeat(1)
     }
     for (const u of s.units)
-      if (u.hp > 0 && (u.team === 2 || isTroop(u.kind))) {
+      if (u.hp > 0 && (u.team === 2 || (isTroop(u.kind) && (s.version < 5 || u.order !== 'hold')))) {
         this.grid.separate(u, this.nav.blocked, this.world.n)
       }
     this.clean()
@@ -2179,15 +3364,23 @@ export class Match {
       this.replenish()
       return
     }
-    if (s.status === 'wave' && !s.spawns.length && !s.units.some((u) => u.team === 2)) {
+    if (s.war) {
+      if (s.tick % 4 === 0) this.exploreSites()
+      this.sight!.refresh(s.units)
+    }
+    if (
+      s.status === 'wave' &&
+      !s.spawns.length &&
+      !s.units.some((u) => u.team === 2 && (!s.war || u.invading))
+    ) {
       s.stats.cleared = s.wave
-      s.status = s.wave === WAVES.length ? 'won' : 'prep'
+      s.status = !s.war && s.wave === WAVES.length ? 'won' : 'prep'
       s.countdown = 400
-      if (s.council) s.council.redraws = 0
-      else s.echo += 2 + s.units.filter((u) => u.kind === 'vault' && u.path === 1).length
+      if (s.council) {
+        for (const a of this.views) a.council!.redraws = 0
+      } else s.echo += 2 + s.units.filter((u) => u.kind === 'vault' && u.path === 1).length
       const reward = s.council ? 30 : 20
-      s.bone += reward
-      s.stats.earned += reward
+      this.grant(reward)
     }
   }
   stress(count: number, clustered: boolean) {
@@ -2253,6 +3446,7 @@ class Grid {
   private width: number
   private heads: Int32Array
   private links = new Int32Array(64)
+  private footprints = new Uint8Array(64)
   private units: Unit[] = []
   constructor(size: number) {
     this.width = Math.ceil(size / 4)
@@ -2260,12 +3454,17 @@ class Grid {
   }
   reset(units: Unit[]) {
     this.units = units
-    if (this.links.length < units.length) this.links = new Int32Array(units.length * 2)
+    if (this.links.length < units.length) {
+      this.links = new Int32Array(units.length * 2)
+      this.footprints = new Uint8Array(this.links.length)
+    }
     this.heads.fill(-1)
     for (let i = 0; i < units.length; i++) {
       const u = units[i]!
       if (u.hp <= 0) continue
       const bucket = (Math.floor(u.y / 4) * this.width + Math.floor(u.x / 4)) * 2 + u.team - 1
+      const def = DEFS[u.kind]
+      this.footprints[i] = def.speed ? 0 : def.size
       this.links[i] = this.heads[bucket]!
       this.heads[bucket] = i
     }
@@ -2307,7 +3506,10 @@ class Grid {
       u.y = y
     }
   }
-  visit(p: Point, r: number, team: number, callback: (u: Unit) => void) {
+  visit(p: Point, r: number, team: number, callback: (u: Unit, distanceSquared: number) => void) {
+    const r2 = r * r,
+      px = p.x,
+      py = p.y
     const w = this.width,
       x0 = Math.max(0, Math.floor((p.x - r - 1) / 4)),
       x1 = Math.min(w - 1, Math.floor((p.x + r + 1) / 4))
@@ -2318,11 +3520,15 @@ class Grid {
         let budget = 80
         for (let i = this.heads[(y * w + x) * 2 + team - 1]!; i >= 0 && budget-- > 0; i = this.links[i]!) {
           const u = this.units[i]!
-          if (u.hp > 0 && d2(p, u) <= r * r) callback(u)
+          if (u.hp <= 0) continue
+          const dx = px - u.x,
+            dy = py - u.y,
+            distance = dx * dx + dy * dy
+          if (distance <= r2) callback(u, distance)
         }
       }
   }
-  closest(p: Point, r: number, team: number, shield = false, skip?: Point[]) {
+  closest(p: Point, r: number, team: number, shield = false, skip?: Point[], first = false) {
     const w = this.width,
       pad = team === 1 ? 2.8 : 0.35,
       range = r + pad
@@ -2331,6 +3537,10 @@ class Grid {
     const y0 = Math.max(0, Math.floor((p.y - range) / 4)),
       y1 = Math.min(w - 1, Math.floor((p.y + range) / 4))
     let best: Unit | undefined
+    const strike2 = sq(r + 0.35),
+      base2 = sq(r),
+      px = p.x,
+      py = p.y
     let min = Infinity
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++) {
@@ -2339,9 +3549,14 @@ class Grid {
           const u = this.units[i]!
           if (u === p || u.hp <= 0 || (shield && u.shield >= 135) || skip?.some((pos) => d2(pos, u) < 0.001))
             continue
-          const radius = DEFS[u.kind].speed ? 0.35 : 0
-          const v = edgeDistance2(p, u)
-          if (v > sq(r + radius)) continue
+          const size = this.footprints[i]
+          const dx = px - u.x,
+            dy = py - u.y
+          const v = !size
+            ? dx * dx + dy * dy
+            : sq(Math.max(0, Math.abs(dx) - size / 2)) + sq(Math.max(0, Math.abs(dy) - size / 2))
+          if (v > (size ? base2 : strike2)) continue
+          if (first) return u
           const score = shield ? u.shield * 2 + v - (u.flash ? 80 : 0) : v
           if (score < min) {
             min = score

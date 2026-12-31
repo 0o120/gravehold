@@ -34,6 +34,8 @@ import {
   travelTime,
   nextLabel,
 } from './rites'
+import { supplyRadius, links, guardCycle, guardCapacity, commandPost, seatName } from './conquest'
+import { activity, interceptLimit, interceptRange } from './intent'
 import { role } from './units'
 import { btn, cost, image, seconds } from './icons'
 
@@ -59,16 +61,26 @@ function goldBtn(id: string, title: string, bone: number, m: Match, style = 'pri
 }
 const letter = (u: Unit) => (u.kind === 'beacon' ? '%' : '')
 const effect = (u: Unit) =>
-  (({ cantor: 'Shield', well: 'Healing', beacon: 'Boost' }) as Record<string, string>)[u.kind] || 'Damage'
-const speed = (m: Match, u: Unit) => amount(interval(m.state, u) / HZ)
+  (({ cantor: 'Shield', well: 'Healing', mender: 'Healing', beacon: 'Boost' }) as Record<string, string>)[
+    u.kind
+  ] || 'Damage'
+const speed = (m: Match, u: Unit) => amount(interval(m.board(u.owner), u) / HZ)
 function metrics(m: Match, u: Unit) {
-  const s = m.state,
+  const s = m.board(u.owner),
     d = DEFS[u.kind]
   const metric = (name: string, read: (v: Unit) => string | number) =>
     stat(name, read(u), u.team === 1 && u.level === 1 ? read(nextTier(u)) : undefined)
   if (!d.damage) {
     const health = metric('Max health', (v) => v.maxHp)
     if (u.kind === 'fence') return health + stat('Armor', armor(u)) + stat('Refund', m.price(u).salvage)
+    if (u.kind === 'outpost')
+      return health + metric('Bone / sec', incomeFrom) + metric('Radius', supplyRadius)
+    if (u.kind === 'barracks')
+      return (
+        health +
+        metric('Capacity', guardCapacity) +
+        stat('Auto', u.disabled ? 'Off' : u.linked ? 'On' : 'Cut off')
+      )
     if (u.kind === 'gatehouse')
       return (
         health +
@@ -79,7 +91,7 @@ function metrics(m: Match, u: Unit) {
       health +
       metric('Bone / sec', incomeFrom) +
       (u.kind === 'crypt'
-        ? stat('Waves', s.stats.cleared + ' / 12')
+        ? stat('Waves', s.stats.cleared + (s.war ? ' cleared' : ' / 12'))
         : stat('Outpost', u.bonus ? '×2 bonus' : 'None'))
     )
   }
@@ -91,6 +103,14 @@ function metrics(m: Match, u: Unit) {
 }
 function property(m: Match, u: Unit) {
   switch (u.kind) {
+    case 'outpost':
+      return u.linked ? 'Connected' : 'Cut off'
+    case 'barracks':
+      return 'Garrison'
+    case 'siege':
+      return 'Siege'
+    case 'mender':
+      return 'Field medic'
     case 'ballista':
       return 'Pierces ' + pierces(u)
     case 'wisp':
@@ -140,13 +160,15 @@ function property(m: Match, u: Unit) {
   }
 }
 function perSecond(m: Match, u: Unit) {
-  return amount(power(m.state, u) / speed(m, u))
+  return amount(power(m.board(u.owner), u) / speed(m, u))
 }
-const strikes = (u: Unit) => !!DEFS[u.kind].damage && !['well', 'beacon', 'cantor'].includes(u.kind)
+const strikes = (u: Unit) => !!DEFS[u.kind].damage && !['well', 'mender', 'beacon', 'cantor'].includes(u.kind)
 function summaryStats(m: Match, u: Unit) {
   const statline: string[] = [role(u.kind)]
   if (strikes(u)) statline.push(perSecond(m, u) + ' DPS')
   if (armor(u)) statline.push(armor(u) + ' armor')
+  if (u.high) statline.push('Ridge +2')
+  if (u.team === 1 && DEFS[u.kind].speed && m.state.version >= 5) statline.push(activity(u))
   if (u.boost) statline.push('+' + u.boost + '% beacon')
   BELLS.forEach((b, i) => {
     if (hasAura(u, i))
@@ -158,29 +180,40 @@ function summaryStats(m: Match, u: Unit) {
   return '<span class="summary-stats">' + statline.join(' · ') + '</span>'
 }
 function dossier(m: Match, u: Unit) {
-  const s = m.state,
+  const s = m.board(u.owner),
     d = DEFS[u.kind],
     price = m.price(u)
   let extra =
     (d.damage ? stat('Max health', u.maxHp) : '') +
     stat('Armor', armor(u)) +
     (d.speed ? stat('Speed', amount(moveSpeed(u)) + ' tiles/s') : stat('Footprint', d.size + ' × ' + d.size))
-  if (u.kind === 'crypt') extra += stat('Outposts', m.outposts())
+  if (u.kind === 'crypt') extra += stat(s.war ? 'Clearings' : 'Outposts', m.outposts(u.owner))
+  if (u.kind === 'outpost') extra += stat('Next link', links(u) + ' tiles') + stat('Warp', '22s')
+  if (u.kind === 'barracks')
+    extra +=
+      stat('Garrison', u.path === 1 ? 'Wardens' : 'Guards') + stat('Train cycle', seconds(guardCycle(u)))
   if (u.kind === 'gatehouse') extra += stat('Cooldown', travelTime(u) + 's')
   if (u.kind === 'vault') extra += stat('Income', incomeFrom(u) + '/s')
   if (d.cost)
     extra +=
-      stat('Built for', d.cost) +
+      stat('Base cost', u.free ? 'Free' : d.cost) +
       stat('Build time', amount(duration(s, u.kind) / HZ) + 's') +
       stat('Salvage', price.salvage)
   if (strikes(u)) extra += stat('DPS per target', perSecond(m, u))
   if (u.kind === 'knell') extra += stat('Chime', chimePower(s, u) + ' + ' + chimePower(s, u, true))
+  if (s.version >= 5 && u.team === 1 && d.speed) {
+    extra +=
+      stat('Order', activity(u)) +
+      stat('Intercept', interceptRange(u) + ' tiles') +
+      stat('Pursuit limit', interceptLimit(u) + ' tiles')
+  }
   if (property(m, u)) extra += stat('Trait', property(m, u))
   const log = s.ledger?.rows[u.id]
   if (log) {
     if (strikes(u) || log.damage)
       extra += stat('Total damage', log.damage.toLocaleString('en-US')) + stat('Slain', log.kills)
-    if (log.healing || u.kind === 'well') extra += stat('Restored', log.healing.toLocaleString('en-US'))
+    if (log.healing || u.kind === 'well' || u.kind === 'mender')
+      extra += stat('Restored', log.healing.toLocaleString('en-US'))
     if (log.shield || u.kind === 'cantor') extra += stat('Shields given', log.shield.toLocaleString('en-US'))
     if (log.bone || incomeFrom(u)) extra += stat('Bone earned', log.bone.toLocaleString('en-US'))
     if (log.taken) extra += stat('Damage taken', log.taken.toLocaleString('en-US'))
@@ -192,7 +225,9 @@ function dossier(m: Match, u: Unit) {
     u.level === 1 || u.team !== 1
       ? d.description
       : u.kind === 'crypt'
-        ? 'The crypt pays your stipend. If it falls, the match ends.'
+        ? m.seats > 1
+          ? 'If this Heart falls, any keeper may rebuild it while another stands.'
+          : 'The crypt pays your stipend. If it falls, the match ends.'
         : role(u.kind) + ' · ' + (property(m, u) || d.name),
     mastery ? '<b>★★★ ' + mastery.name + '</b> ' + mastery.description : '',
     temper ? '<b>★★★★ ' + temper.name + '</b> ' + temper.description : '',
@@ -229,6 +264,13 @@ function changes(m: Match, u: Unit, i: number) {
       delta('Interval', speed(m, u), speed(m, v), 's'),
     )
   if (incomeFrom(u)) lines.push(delta('Bone/s', incomeFrom(u), incomeFrom(v)))
+  if (u.kind === 'outpost')
+    lines.push(delta('Radius', supplyRadius(u), supplyRadius(v)), delta('Link', links(u), links(v)))
+  if (u.kind === 'barracks')
+    lines.push(
+      delta('Capacity', guardCapacity(u), guardCapacity(v)),
+      delta('Cycle', guardCycle(u) / 20, guardCycle(v) / 20, 's'),
+    )
   return lines.filter(Boolean).join(' · ')
 }
 function branches(m: Match, u: Unit, head: string, mode: InspectMode, trade: boolean) {
@@ -272,7 +314,7 @@ function branches(m: Match, u: Unit, head: string, mode: InspectMode, trade: boo
 export function inspect(m: Match, u: Unit, ids: number[], order: string, mode: InspectMode, trade = false) {
   const s = m.state,
     d = DEFS[u.kind],
-    friendly = u.team === 1,
+    friendly = m.owns(u),
     multi = ids.length > 1
   const troops = friendly && d.speed > 0 && u !== m.hero,
     price = m.price(u, trade)
@@ -281,7 +323,11 @@ export function inspect(m: Match, u: Unit, ids: number[], order: string, mode: I
   const hp = sum('hp'),
     cap = sum('maxHp'),
     shield = sum('shield')
-  const title = multi ? (friendly ? 'Squad' : 'Dawn company') + ' · ' + selected.length : d.name
+  const title = multi
+    ? (friendly ? 'Squad' : u.team === 1 ? seatName(u.owner) + ' squad' : 'Dawn company') +
+      ' · ' +
+      selected.length
+    : d.name
   const icon = '<div class="bust" data-piece="' + u.kind + '"></div>'
   const head = `<div class="identity">${multi ? icon : btn(mode === 'details' ? 'backInfo' : 'details', icon, mode === 'details' ? 'Back to orders' : 'Full stats and abilities', 'profile-link')}
  <div class="vitals"><div class="unit-name"><strong>${title}</strong>${!multi && friendly ? star(u.level) : ''}</div>
@@ -294,6 +340,13 @@ export function inspect(m: Match, u: Unit, ids: number[], order: string, mode: I
     : metrics(m, u)
   let description = multi ? (friendly ? 'Command the selected troops.' : 'Enemy group') : d.description
   let actions = ''
+  if (u.team === 1 && !friendly) description = '<b>' + seatName(u.owner) + ' · Allied</b> ' + d.description
+  if (u.assignment?.type === 'boss')
+    description =
+      '<b>' +
+      (m.assaulting(u.assignment.fort) ? 'Ward broken' : 'Ward · enter the circle') +
+      '</b> ' +
+      d.description
   const shortage = shortfall(m, price.upgrade)
   if (!multi && friendly) {
     const chosen = specialization(u),
@@ -359,6 +412,12 @@ export function inspect(m: Match, u: Unit, ids: number[], order: string, mode: I
         warp || s.jobs.length || s.reform ? 'insufficient' : '',
       )
     }
+    if (commandPost(u))
+      actions += btn(
+        'recruit' + u.id,
+        u.drill ? 'Train ' + seconds(u.drill.left) : u.linked ? 'Train' : 'Cut off',
+        'Recruit troops and manage this base',
+      )
     if (!d.speed && price.repair)
       actions += s.jobs.some((j) => j.repair === u.id)
         ? btn('stopRepair', 'Cancel repair')
@@ -378,6 +437,12 @@ export function inspect(m: Match, u: Unit, ids: number[], order: string, mode: I
     actions = btn('release', 'Unbind', '', 'danger') + btn('backInfo', 'Keep')
   }
   const targeting = aimable(u.kind) && friendly && !multi && mode === 'stats'
+  const stance =
+    s.version < 5 || order !== 'move'
+      ? order
+      : ['guard', 'patrol', 'march', 'auto'].includes(u.order)
+        ? 'tactics'
+        : u.order
   const commands = targeting
     ? '<div class="troop-actions targeting"><span class="rule">Target</span>' +
       PRIORITIES.slice(0, s.eclipse ? 4 : 3)
@@ -402,8 +467,11 @@ export function inspect(m: Match, u: Unit, ids: number[], order: string, mode: I
       '</div>'
     : troops && mode === 'stats'
       ? '<div class="troop-actions">' +
-        ['move', 'hold', 'attack', 'rally']
-          .map((k) => btn(k, k[0].toUpperCase() + k.slice(1), '', order === k ? 'on' : ''))
+        (s.version >= 5
+          ? ['move', 'hold', 'attack', 'rally', 'tactics']
+          : ['move', 'hold', 'attack', 'rally']
+        )
+          .map((k) => btn(k, k[0].toUpperCase() + k.slice(1), '', stance === k ? 'on' : ''))
           .join('') +
         '</div>'
       : ''

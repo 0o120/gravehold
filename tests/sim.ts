@@ -190,6 +190,10 @@ for (const [n, seed, x, y] of [
   const m = new Match(map, 0)
   ok(m, 'start')
   until(m, () => m.crypt.hp < m.crypt.maxHp)
+  if (m.state.reform) {
+    assert.match(m.command('repair', { id: m.crypt.id }), /reforming/)
+    until(m, () => !m.state.reform)
+  }
   ok(m, 'repair', { id: m.crypt.id })
   until(m, () => !m.state.jobs.length)
   assert.ok(m.crypt.hp > m.crypt.maxHp * 0.9)

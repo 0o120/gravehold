@@ -1,10 +1,10 @@
 # Gravehold · The Three Bells
 
-**1.3 · Bell Rites** is a single-player 2.5D cemetery defense game. Lead Knell, raise the dead and keep the Heart Crypt standing for twelve waves.
+**1.4 · Conquest** is a 2.5D strategy game. Explore the cemetery, choose a home and lead a field army against four strongholds. **Survival** keeps the original twelve-wave defense. Both modes run locally in a browser.
 
-**[Play Gravehold in your browser](https://0o120.github.io/gravehold/)** · [Download the offline ZIP](https://0o120.github.io/gravehold/downloads/Gravehold-Portable.zip) · [Controls](#controls)
+**[Play Gravehold in your browser](https://0o120.github.io/gravehold/)** · [Download the offline ZIP](https://0o120.github.io/gravehold/downloads/Gravehold-Portable.zip) · [Conquest](#conquest) · [Survival](#survival) · [Controls](#controls)
 
-[![Knell defending the Heart Crypt during wave eight](docs/gameplay/desktop-combat.png)](https://0o120.github.io/gravehold/)
+[![Knell leads a company into the Iron Colossus’s ward](docs/gameplay/desktop-conquest-colossus.png)](https://0o120.github.io/gravehold/)
 
 ## Play
 
@@ -29,11 +29,49 @@ Use the local address Vite prints, normally http://localhost:5173/. To serve the
 
 For a local offline build, run `npm.cmd run standalone`. Open `release/Gravehold.html` and keep its companion audio folder for media-element playback. The bundled libraries and fonts have [third-party notices](public/third-party-licenses.txt).
 
-## Start a defense
+## Conquest
 
-Try **Normal**, the guided opening, and **GH1-S-ivy**. Choose Haven or Hollow, then claim one. The lesson holds the first wave and pauses passive income. Tap open ground to move Knell. Place a Rib Ballista beside the dashed approach. Practice ringing a bell. Keep a route open for invaders. Knell travels to queued jobs and reforms nine seconds after falling.
+Choose **Conquest → Solo → Explore the map**. Try `GC1-S-ivy` first. Solo players have unlimited time to [survey the map](docs/gameplay/desktop-conquest-survey.png). Choose a recommended site or tap any reachable open lot to check its footprint. **Walk** moves Knell around the map. **Place Heart** returns to site selection. **Settle** sends Knell to the site, and the first wave approaches 50 seconds after the last Heart is founded.
+
+**Take [all four strongholds](docs/gameplay/desktop-conquest-objectives.png) while at least one Heart survives.** Waves continue past twelve. Every commander you defeat removes a source of future attackers and grants a benefit to the entire side.
+
+| Stronghold | Threat | Reward |
+| --- | --- | --- |
+| Sun Fortress | Shield Captain and Sun Bulwarks block your line of fire. Bring magic. | Weapon towers deal 15% more damage. |
+| Cathedral | Dodge the High Inquisitor’s cross diagonally. Focus the Acolytes before they heal their allies. | Living keepers and troops recover 5 HP/s. |
+| Foundry | Watch the Iron Colossus’s ring. Intercept Sappers before they reach structures. | Construction and repairs finish 25% sooner. |
+| Royal Keep | Move through gaps in the Dawn Marshal’s attack. Slow the Hounds. | Keepers and troops move 20% faster. |
+
+### Your first expedition
+
+1. **Defend home.** A ridge adds 2 tiles of range to weapon towers. On `GC1-S-ivy`, try the Ridge and a Frost Spire east of the Heart. Build two more towers on the approach. Leave defenders on Guard and start exploring once the road is covered.
+2. **Cross the map.** Open **Forts → Assault → Plan next post** for a suggested site. Adjust it or cancel freely. **Build** or **E** opens the permanent expedition blueprints for manual placement. The Heart supplies 23 tiles. A Lantern Post costs 55 Bone, links up to 31 tiles from an allied Heart or connected post, supplies 18 tiles and earns 1 Bone/s. Separate posts by at least 10 tiles. **Scout + build** sends Knell into the mist and checks the foundation again on arrival. A severed link suspends training, travel and post income until reconnected.
+3. **Use the land.** Follow diamonds or open **Forts → Scout**. A village adds a Guard and Cantor, a grove adds two Rangers, a cache gives 85 Bone and ruins give each keeper a relic choice. A Bone field adds 2 Bone/s to a post or 1 Bone/s to a Vault. Use [bridges](docs/gameplay/desktop-conquest-bridge.png) to channel invaders.
+4. **Train at the front.** Select a post or barracks, then [**Train**](docs/gameplay/phone-conquest-recruits.png). Knell can continue building while recruitment runs. Barracks also produce one free Guard every 24 seconds, up to three living Guards before upgrades. A rally flag sends new troops ahead. Clear it to leave them guarding the base. Automatic and rescued troops have no base salvage value.
+5. **Choose a target.** Open **Forts → Assault**. Attack a patrol camp for 55 Bone per keeper and half the faction reinforcements, or head straight to the stronghold. Send selected, nearby or all troops. Knell can join them. Keep at least one soldier or keeper inside the 12-tile ward to damage the commander. A Grave Engine deals double damage to commanders. Soul Menders heal the escort. Each commander pays every keeper 125 Bone.
+6. **Reinforce.** Open **Bases** to find a base or warp Knell to a linked post or Heart. Travel shares a 22-second cooldown on these routes and requires an empty construction queue. Tap the Heart percentage to look home.
+
+The Standard `GC1-S-ivy` opening reaches the northwest Sun Fortress with three posts. On Grand `GC1-G-lily`, the northwest corner holds the Royal Keep. Approach across five post links from the Ridge and use the movement reward to reach the other corners. Different seeds change river orientation, bridge locations, strongholds, roads and clearings.
+
+### Unattended units
+
+New troops and idle Knell guard their position. They intercept nearby threats, remember attackers for a short time and return after a bounded chase. Support units look for allies who need help. Invaders can break formation to engage nearby defenders and then resume marching. Patrols defend a local route. Commanders remain near their stronghold.
+
+[**Squad → Tactics**](docs/gameplay/phone-conquest-squads.png) or **G** opens selection by role, three saved squads and ranks, line or wedge formation. **Guard** defends the current spot. **Hold** fights in place. **Move** ignores distractions. **Attack move** fights along the route and guards the destination. **Rally** fights on the way and then holds. **Patrol** walks a two-way route. **Focus** targets a specific visible enemy. Direct orders override automatic pursuit.
+
+### Local teamwork
+
+Choose two to four keepers in Conquest and pass the controls on one device. Everyone begins in the same clearing. Use P1–P4 to change keepers, settle near each other or split up. After 75 seconds, remaining Hearts take a valid site. During the match, open **Team** to switch.
+
+Sight, supply networks, bell songs and victories are shared. Each keeper controls their own army, hand, Bone, construction queue, rites and bonds. If one Heart falls, its keeper stays in the fight. Any keeper can choose **Bases → Rebuild** for 110 Bone. Losing the last Heart ends the match. There is no online matchmaking or server.
+
+## Survival
+
+Select **Survival**. Try **Normal**, the guided opening and **GH1-S-ivy**. Choose Haven or Hollow, then claim one. [Defend your Heart for twelve waves](docs/gameplay/desktop-combat.png). The lesson holds the first wave and pauses passive income. Tap open ground to move Knell. Place a Rib Ballista beside the dashed approach. Practice ringing a bell. Keep a route open for invaders. Knell travels to queued jobs and reforms nine seconds after falling.
 
 A blank seed rolls a fresh map. Use `GH1-S-seed` for Standard (192 × 192) or `GH1-G-seed` for Grand (256 × 256). Tap the code in scouting or Pause to copy it. On plain LAN HTTP, you may need to type it manually.
+
+## Shared systems
 
 ### The hand and the War Table
 
@@ -59,7 +97,7 @@ Mastery and temper choices are permanent. Unbinding frees the bell and returns i
 
 ### Bell Rites and relics
 
-Open [Bell Rites](docs/gameplay/desktop-rites.png) with **B** or the book button. You start with two slots. Gain one after waves 2, 4, 6 and 8 for six total. The three ranks in each branch cost 75, 145 and 235 Bone. A 2 / 2 / 2 split opens [three possible bonds](docs/gameplay/phone-bonds.png). A 3 / 3 / 0 split grants two final rites and two possible bonds. One ally can bear each bell.
+Open [Bell Rites](docs/gameplay/desktop-rites.png) with **B** or the book button. You start with two slots. Gain one after waves 2, 4, 6 and 8 for six total. The three ranks in each branch cost 75, 145 and 235 Bone. A 2 / 2 / 2 split opens [three possible bonds](docs/gameplay/phone-bonds.png). A 3 / 3 / 0 split grants two final rites and two possible bonds. Each keeper can bind one ally per bell.
 
 | Bell | Rites in order | Song | Bearer aura |
 | --- | --- | --- | --- |
@@ -75,7 +113,7 @@ Sun Bulwarks stop piercing bolts. Mark them with a Pale Hexer or switch weapons.
 
 Choose Eclipse from the title difficulty button for a harder run. Enemy health rises from 20% extra to 64% extra. [Dawn Heralds](docs/gameplay/desktop-eclipse.png) arrive from wave 3. Their banners cut damage to nearby ordinary troops by 40%. Use **Banner** targeting, mark the Herald or divert it with a bell. Marked and diverted soldiers lose their own protection. The same map code works in either mode. Retry and Continue keep the chosen difficulty.
 
-### Expansion openings
+### Survival openings
 
 Use site A and skip the lesson to start income. The first two openings below held wave one with full crypt health in simulation. Place a Vault five tiles east of the diamond, then a Ballista 3½ east and 3½ north. Draw a Mortar when needed and place it 4½ west and 1½ south. Learn Moon's first rite before contact.
 
@@ -85,7 +123,7 @@ Use site A and skip the lesson to start income. The first two openings below hel
 | `GH1-G-violet` | About 2 tiles west and 25 south of Haven at (148.5, 176.5). Roll twice for the Vault and Mortar. |
 | `GH1-G-lily` | The expansion in the combat captures is centered near (176.5, 113.5), with a Waystone, Vault, Ballista and Lantern. |
 
-### Controls
+## Controls
 
 | Action | Desktop | Phone or tablet |
 | --- | --- | --- |
@@ -95,6 +133,10 @@ Use site A and skip the lesson to start income. The first two openings below hel
 | Whole map and return | M or Map | Map. Tap open ground in overview to dive. |
 | Knell | Space or portrait | Portrait or off-screen portrait |
 | Construct | 1–6, click a spot, Build or Enter | Card, tap or drag a ghost, Build or Cancel |
+| Strongholds and scouting | Q | Forts icon and Scout |
+| Forward bases | E | Build → Bases |
+| Formations and orders | G | Squad → Tactics or Forts → Squads |
+| Save or recall a squad | Shift + 7 / 8 / 9 to save, 7 / 8 / 9 to select | Squads → Save or Select |
 | War Table | I | Tap Bone or Plan |
 | Reroll | F | Roll or the circular arrow |
 | Bell Rites | B | Rites |
@@ -108,18 +150,26 @@ Use site A and skip the lesson to start income. The first two openings below hel
 | Sound | V to mute, Pause → Sound for levels | Speaker or Pause → Sound |
 | Revisit or watch | Chronicle on title screen | Chronicle on title screen |
 
-The wave panel toggles route information. Start a wave early or use 1×/2×. Solo play slows during bell and Chime targeting. Saves include the command log, RNG, orders and in-flight effects. Checkpoints are written at boundaries, every 15 game seconds and on interruption. Continue opens paused. Claiming another site replaces the current run.
+The wave panel toggles route information. Start a wave early or use 1×/2×. Solo play slows during bell and Chime targeting. Saves include the command log, RNG, orders and in-flight effects. Checkpoints are written at boundaries, every 15 game seconds and on interruption. Continue opens paused. The title has independent checkpoints for Conquest and Survival. Entering a new Conquest survey replaces your previous Conquest save. Claiming a Survival site replaces your previous Survival save.
 
 Sound starts on interaction. The mixer has separate controls for the master, music, effects and ambience. The Chronicle stores eight recent results and a read-only replay of the last 40–45 seconds of the latest completion, or a shorter segment after loading. Replay supports scrubbing, camera movement and speed changes.
 
 ## Reproduce the checks
 
-Run `npm.cmd run build` and `npm.cmd run fixtures` first. Generated captures, test reports and release builds stay local. See [development notes](PROGRESS.md) for the results of the 1.3 checks. Browser checks use Chrome or Playwright Chromium. Install Playwright browsers if needed with `npx.cmd playwright install chromium webkit`. Clip conversion uses FFmpeg.
+Run `npm.cmd run build` and `npm.cmd run fixtures` first. Generated captures, test reports and release builds stay local. See [development notes](PROGRESS.md) for the results of the 1.4 checks. Browser checks use Chrome or Playwright Chromium. Install Playwright browsers if needed with `npx.cmd playwright install chromium webkit`. Clip conversion uses FFmpeg.
 
 | npm script | Coverage |
 | --- | --- |
 | `typecheck`, `build`, `test` | TypeScript, Vite, camera, deterministic simulation, construction, economy, commands, stress and outcomes |
-| `maps` | 1,000-seed sweep and one-gate congestion |
+| `maps` | 1,000 Survival seeds and one-gate congestion |
+| `maps:conquest` | 1,000 Conquest seeds, 4,000 claims, bridges and routes |
+| `test:settlements` | 400 distant starting sites, forward post suggestions and two custom-start victories |
+| `conquest:captures`, `conquest:clip` | Desktop and touch screenshots and a live Foundry attack with game audio, after `test:conquest` |
+| `test:pages` | Verify both modes and relative asset paths in a local GitHub Pages build |
+| `test:tactics` | Guard return, Hold, chase limits, healing, patrols, ward entry, territory, ownership and recovery |
+| `test:conquest`, `test:conquest-sweep` | Four or 24 full campaigns, exact replays, recovery from a saved checkpoint and two unattended losses |
+| `test:conquest-ui`, `test:conquest-live` | Start-to-finish interactions in Chromium and WebKit, or a full Conquest run at 1× with audio in Chrome |
+| `art:conquest` | Original stronghold, landmark and troop artwork and bounds |
 | `test:strategy`, `test:eclipse` | Compare Normal and Eclipse on the same layouts |
 | `test:rites`, `test:challenge` | War Table, discounts, saved pins, fifth-star selection, reports and an Eclipse replay |
 | `test:travel`, `test:bounds` | Profile rapid travel and verify moving artwork bounds |
@@ -129,7 +179,7 @@ Run `npm.cmd run build` and `npm.cmd run fixtures` first. Generated captures, te
 | `playtest`, `field`, `webkit` | Browser checks, live bell and camera, Windows WebKit touch smoke test |
 | `captures`, `clip` | Recreate the screenshots and zoom clip from a played checkpoint |
 | `test:compat` | Version 1.0 save migration, rendering fallback, held controls and refund commands |
-| `test:layout` | 15 layout and safe-area cases |
+| `test:layout` | 15 layout and safe-area cases. After `test:conquest`, use `npm.cmd run test:layout -- --conquest` for the multi-keeper HUD. |
 | `test:upgrades` | Chrome and WebKit controls, cost, wall, repeat, relic, save and squad checks |
 | `test:walls` | Remote construction and refunds |
 | `test:campaign`, `test:live` | Recreate a complete solo command log, then run in Chrome at 1× for about 15 minutes |
@@ -146,7 +196,7 @@ For an interactive stress session, append `?stress=2500&crowd` to the game URL. 
 
 ## Music and effects
 
-The original instrumental score, sound effects and night ambience were made with Sound for this game. *Haven at Dusk* accompanies scouting and preparation. *The Dawn Host* and *Procession of Ash* alternate across the invasion. *The Golden Standard* accompanies waves 4, 8 and 12. *The Heart Endures* and *The Last Toll* play on victory and defeat.
+The original instrumental score, sound effects and night ambience were made with Sound for this game. *Haven at Dusk* accompanies scouting and preparation. *The Dawn Host* and *Procession of Ash* alternate across the invasion. *The Golden Standard* accompanies waves 4, 8 and 12 and stronghold assaults. *The Heart Endures* and *The Last Toll* play on victory and defeat.
 
 The game loads only local runtime audio. A Web Audio mixer crossfades scores, limits simultaneous effects, pans combat relative to the camera and lowers music for important warnings. The normal limit is 18 effects, 13 on touch devices and 9 on low power. The fallback for browsers without Web Audio uses a smaller seven-voice pool and independent MP3 files. The `sound:clip` script records the game bus directly, with short fades at the ends.
 
@@ -155,7 +205,8 @@ The release files in `public/audio` and `src/sound-bank.json` are sufficient to 
 ## Engineering
 
 - `src/map.ts` owns the generator, footprints, reachability, legal placement and shared reverse fields. Grand troops march at 1.25× the Standard enemy speed to compensate for distance. The base map, footprints and gameplay never depend on the viewport.
-- `src/sim.ts` runs at 20 Hz without browser dependencies. `Match.command` wraps the local authoritative `apply` boundary with tick, player ID, sequence, action and payload. Stable IDs, owner/team fields and seeded RNG support `save/load` and `history/replay`. A future server could own this runner and broadcast state and events. A separate seeded stream feeds card draws. `src/ledger.ts` attributes damage and support by stable ID, including shots from lost units. No networking, accounts or lobby is present.
+- `src/frontier.ts` generates the separate `GC1` maps. `src/conquest.ts` manages supply, sight, invasion planning, formations and player state. `src/intent.ts` implements local pursuit routes and order status. See [the simulation and ownership notes](docs/conquest.md).
+- `src/sim.ts` runs at 20 Hz without browser dependencies. `Match.command` wraps the local authoritative `apply` boundary with tick, player ID, sequence, action and payload. Stable IDs, owner/team fields and seeded RNG support `save/load` and `history/replay`. A future server could own this runner and broadcast state and events. A separate seeded stream feeds card draws. `src/ledger.ts` attributes damage and support by stable ID, including shots from lost units. The runtime has no networking or account dependency.
 - Add a tower by extending `Kind` and `DEFS` in `src/units.ts`, then `TOWERS` in the same file. Define its two masteries in `src/progression.ts` and check the temper in `src/rites.ts`. Update the counters in `src/planning.ts` and apply effects in the runner. Reuse the bolt, arc or lob attack, define dimensions and a drawing in `src/art.ts`, then add placement and combat tests. Run `node tests/bounds.mjs --write` after changing moving artwork. `WAVES` defines enemy mixes. `src/renderer.ts` consumes simulation events. `src/camera.ts`, `input.ts` and `main.ts` own local presentation, gestures and checkpoints.
 - PixiJS 8.24.0 uses WebGL, pooled sprites, directional frame sheets, depth rows and two terrain caches capped at 32 full and 96 district chunks (56 MiB RGBA payload together). A screen canvas draws warnings and effects. See the [PixiJS release](https://github.com/pixijs/pixijs/releases/tag/v8.24.0), [performance guide](https://pixijs.com/8.x/guides/production/performance-tips/) and [reverse flow fields](https://www.redblobgames.com/pathfinding/tower-defense/).
 - `src/animation.ts` samples 24 movement, idle and attack poses for each character. `src/atlas.worker.ts` prepares sprite sheets on demand. `src/terrain.worker.ts` receives static terrain layers and paints tiles while the camera moves. Both use OffscreenCanvas where available. There is a synchronous fallback. Sprite sheet budgets are 90 MiB for desktop, 54 MiB for compact views and 34 MiB on low. Visible clips can temporarily exceed these targets.

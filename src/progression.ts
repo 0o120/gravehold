@@ -1,10 +1,23 @@
 import { DEFS, isTroop, type Kind } from './units'
-import type { Unit, Match } from './sim'
+import type { Unit, Match, Job } from './sim'
 import { rank, hasAura, isWeapon, towerReach } from './rites'
 
 type Mastery = { name: string; description: string }
 const option = (name: string, description: string): Mastery => ({ name, description })
 export const MASTERY: Partial<Record<Kind, [Mastery, Mastery]>> = {
+  outpost: [
+    option('Long reach', 'Supply radius grows to 26 tiles and links reach 40.'),
+    option('Deep stores', 'Earn another 2 Bone/s while linked.'),
+  ],
+  barracks: [
+    option('Vanguard', 'Train Guards 40% sooner.'),
+    option('Iron company', 'Automatically raise Wardens instead of Guards.'),
+  ],
+  siege: [
+    option('Breach', 'Triple damage to commanders.'),
+    option('Scattershot', 'Blast radius grows to 5 tiles.'),
+  ],
+  mender: [option('Restoration', 'Heal up to 7 allies at once.'), option('Lifesong', 'Pulse every second.')],
   crypt: [
     option('Royal Mint', 'Earn 7 Bone per second.'),
     option('Undying Heart', 'Extra fortification. Restore 10 health per second.'),
@@ -125,11 +138,13 @@ export function reach(u: Unit, s?: Active) {
   const d = DEFS[u.kind]
   if (!d.range || u.team !== 1) return d.range
   const ext =
+    (u.high ? 2 : 0) +
     (u.path === 0 && u.kind === 'ballista'
       ? 3
       : (u.path === 1 && u.kind === 'guard') || (u.path === 0 && u.kind === 'warden')
         ? 1
-        : 0) + towerReach(s, u.kind)
+        : 0) +
+    towerReach(s, u.kind)
   const multiplier = s?.council ? [1, 1, 1.08, 1.15, 1.15, 1.2][u.level] : u.level >= 2 ? 1.2 : 1
   const radius = u.kind === 'beacon' && u.path === 0 ? 10 : d.range * multiplier
   return (
@@ -139,11 +154,15 @@ export function reach(u: Unit, s?: Active) {
 }
 export function incomeFrom(u: Unit) {
   const extra = (u.temper === 0 ? 2 : 0) + (u.level === 5 ? 1 : 0)
+  if (u.kind === 'outpost')
+    return u.linked ? (u.level > 1 ? 2 : 1) + (u.path === 1 ? 2 : 0) + (u.deposit ? 2 : 0) + extra : 0
   if (u.kind === 'crypt') return (u.path === 0 ? 7 : u.level > 1 ? 4 : 2) + extra
-  if (u.kind === 'vault') return (u.level === 1 ? 1 : u.path === 0 ? 3 : 2) * (u.bonus ? 2 : 1) + extra
+  if (u.kind === 'vault')
+    return (u.deposit ? 1 : 0) + (u.level === 1 ? 1 : u.path === 0 ? 3 : 2) * (u.bonus ? 2 : 1) + extra
   return 0
 }
-export const moveSpeed = (u: Unit) => DEFS[u.kind].speed * (u.kind === 'knell' && u.temper === 1 ? 1.4 : 1)
+export const moveSpeed = (u: Unit) =>
+  DEFS[u.kind].speed * (u.haste ? 1.2 : 1) * (u.kind === 'knell' && u.temper === 1 ? 1.4 : 1)
 export const chimePower = (s: Active, u: Unit, echo = false) =>
   Math.round((echo ? 55 : 95) * (u.temper === 0 ? 1.45 : 1) * (rank(s, 2) >= 3 ? 1.5 : 1))
 export const armor = (u: Unit) =>
@@ -157,17 +176,21 @@ export const pulses = (u: Unit) => (u.path === 0 ? 7 : u.level > 1 ? 4 : 3)
 export const jumps = (u: Unit) => (u.path === 0 ? 8 : u.level > 1 ? 5 : 3)
 export const pierces = (u: Unit) => (u.path === 0 ? 7 : 4)
 export const blastRadius = (u: Unit) =>
-  u.kind === 'frost'
+  u.kind === 'siege'
     ? u.path === 1
-      ? 4.5
-      : u.level > 1
-        ? 3.2
-        : 2.6
-    : u.path === 0
-      ? 6.4
-      : u.level > 1
-        ? 4.8
-        : 3.7
+      ? 5
+      : 2.45
+    : u.kind === 'frost'
+      ? u.path === 1
+        ? 4.5
+        : u.level > 1
+          ? 3.2
+          : 2.6
+      : u.path === 0
+        ? 6.4
+        : u.level > 1
+          ? 4.8
+          : 3.7
 export const chill = (u: Unit) => (u.kind === 'frost' ? (u.path === 0 ? 65 : u.level > 1 ? 45 : 35) : 35)
 export const RELICS = [
   { name: 'Bellmetal Dial', icon: 'dial', text: 'Bell cooldowns and the shared lockout are 25% shorter.' },
@@ -191,14 +214,24 @@ export const RELICS = [
 ] as const
 export const PRIORITIES = ['Nearest', 'Lead', 'Strongest', 'Banner'] as const
 export const aimable = (kind: Kind) => isWeapon(kind) && kind !== 'organ'
-type Active = Pick<Match['state'], 'songs' | 'relics' | 'council'> & { units?: Unit[] }
-export const relicCount = (s: Pick<Match['state'], 'stats' | 'relics'>) =>
-  Math.max(0, Math.min(2, Math.floor(s.stats.cleared / 4)) - (s.relics?.length ?? 0))
+type Active = Pick<Match['state'], 'songs' | 'relics' | 'council' | 'war'> & {
+  units?: Unit[]
+  viewer?: number
+}
+export const relicCount = (s: Pick<Match['state'], 'stats' | 'relics' | 'war'>) =>
+  Math.max(
+    0,
+    Math.min(6, Math.min(2, Math.floor(s.stats.cleared / 4)) + (s.war?.bonusRelics ?? 0)) -
+      (s.relics?.length ?? 0),
+  )
 export const duration = (s: Active, k: Kind, repair = false) =>
   Math.ceil(
-    ((repair ? 20 : DEFS[k].build) * (s.units?.[0]?.temper === 1 ? 0.7 : 1)) /
+    ((repair ? 20 : DEFS[k].build) *
+      (s.units?.[((s.viewer ?? 1) - 1) * 2]?.temper === 1 ? 0.7 : 1) *
+      (s.war?.captured[2] ? 0.75 : 1)) /
       (s.relics?.includes(1) ? 2 : 1),
   )
+export const jobDuration = (s: Active, job: Job) => (job.rebuild ? 100 : duration(s, job.kind, !!job.repair))
 export function power(s: Active, u: Unit) {
   const d = DEFS[u.kind]
   if (d.attack === 'aura')
@@ -206,6 +239,7 @@ export function power(s: Active, u: Unit) {
   if (u.team === 2 || !d.damage) return d.damage
   const multiplier = s.council ? [1, 1, 1.32, 1.58, 1.65, 2][u.level] : u.level > 1 ? 1.65 : 1
   let dmg = Math.round(d.damage * multiplier * (u.temper === 0 ? 1.45 : 1))
+  if (isWeapon(u.kind) && s.war?.captured[0]) dmg = Math.round(dmg * 1.15)
   if (isTroop(u.kind) && s.relics?.includes(2)) dmg = Math.round(dmg * 1.25)
   if (isTroop(u.kind) && rank(s, 1) >= 2) dmg = Math.round(dmg * 1.25)
   if (hasAura(u, 2)) dmg = Math.round(dmg * 1.2)
@@ -215,7 +249,8 @@ export function power(s: Active, u: Unit) {
 }
 export function interval(s: Active, u: Unit) {
   const d = DEFS[u.kind]
-  let time = u.kind === 'well' ? (u.path === 1 ? 25 : 40) : d.cooldown
+  let time =
+    u.kind === 'mender' ? (u.path === 1 ? 20 : 33) : u.kind === 'well' ? (u.path === 1 ? 25 : 40) : d.cooldown
   if (u.kind === 'organ' && u.path === 0 && s.songs?.some((t) => t)) time *= 0.6
   if (rank(s, 0) >= 3 && isWeapon(u.kind)) time *= 0.8
   if (hasAura(u, 0)) time *= 0.85

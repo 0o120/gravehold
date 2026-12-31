@@ -100,6 +100,7 @@ for (const [version, file] of [
   [1, 'legacy'],
   [2, 'legacy-v2'],
   [3, 'legacy-v3'],
+  [4, 'legacy-v4'],
 ] as const) {
   const raw = readFileSync('tests/' + file + '.json', 'utf8')
   const m = Match.load(raw),
@@ -124,7 +125,7 @@ for (const [version, file] of [
   assert.equal(Match.load(m.save()).save(), m.save())
   assert.equal(Match.replay(m.history()).save(), m.save())
 }
-console.log('All three prior save generations replay and convert without losing old offers.')
+console.log('All four prior save generations replay and convert without losing old offers.')
 
 // Draws and input sequences never influence what comes through the gates.
 {

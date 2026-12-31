@@ -1,6 +1,6 @@
 import { btn, cost, image } from './icons'
 import { DEFS, type Match, type Job } from './sim'
-import { duration } from './progression'
+import { jobDuration } from './progression'
 
 /** Group consecutive wall segments under one order without losing per-tile
  * construction and refund state. Only outstanding work is listed or billed. */
@@ -22,11 +22,11 @@ export function orders(m: Match, confirm = false) {
      const state = i
        ? 'Waiting'
        : q.progress
-         ? Math.floor((100 * q.progress) / duration(m.state, q.kind, !!q.repair)) + '% built'
+         ? Math.floor((100 * q.progress) / jobDuration(m.state, q)) + '% built'
          : m.state.reform
            ? 'Reforming'
            : 'On the way'
-     return `<article class="work">${image(q.kind)}<div><b>${q.repair ? 'Repair · ' : ''}${DEFS[q.kind].name}${size > 1 ? ' × ' + size : ''}</b><small>${state} · ${cost(bone)}</small></div>
+     return `<article class="work">${image(q.kind)}<div><b>${q.rebuild ? 'Rebuild · ' : q.repair ? 'Repair · ' : ''}${DEFS[q.kind].name}${size > 1 ? ' × ' + size : ''}</b><small>${state} · ${cost(bone)}</small></div>
    ${btn('locate-' + q.id, 'Find', 'Show order on map')}${btn('refund-' + q.id, 'Cancel', 'Refund unfinished work')}</article>`
    })
    .join('')}</div>

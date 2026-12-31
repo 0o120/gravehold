@@ -22,6 +22,11 @@ const sound = (cue: Cue, vol: number, rate = 1, gap = 0.18, priority = 1): Event
 const attacks: Partial<Record<Effect['kind'], EventSound>> = {
   knell: sound('swipe', 0.59, 0.91, 0.18, 3),
   herald: sound('pike', 0.48, 0.83, 0.3),
+  colossus: sound('smash', 0.85, 0.65, 0.43, 4),
+  inquisitor: sound('blast', 0.73, 1.21, 0.43, 4),
+  sapper: sound('bash', 0.39, 1.15, 0.33),
+  acolyte: sound('heal', 0.3, 1.26, 0.56),
+  siege: sound('mortar', 0.6, 0.83, 0.27, 2),
   bulwark: sound('smash', 0.44, 0.92, 0.3),
   block: sound('clang', 0.38, 1.22, 0.31),
   pyre: sound('blast', 0.35, 1.47, 0.36, 2),
@@ -63,6 +68,9 @@ export class GameSound {
   private match?: Match
   private hp = 0
   private phase = ''
+  private assaultUntil = 0
+  private captures = 0
+  private keeper = 1
   private heroDown = false
   private countdown = 0
   private limitSteps = 0
@@ -86,6 +94,9 @@ export class GameSound {
     const s = m.state
     this.seen = new WeakSet(s.effects)
     this.phase = s.status
+    this.keeper = m.owner
+    this.captures = s.war?.captured.filter(Boolean).length ?? 0
+    this.assaultUntil = 0
     this.hp = m.crypt.hp
     this.heroDown = s.reform > 0
     this.countdown = s.countdown
@@ -259,7 +270,7 @@ export class GameSound {
       step = false
     const foot = s.tick >= this.limitSteps
     for (const u of s.units) {
-      if (u.hp <= 0) continue
+      if (u.hp <= 0 || (u.team === 2 && !m.visible(u))) continue
       if (!warn && u.windup && u.team === 2 && DEFS[u.kind].elite && u.windup === DEFS[u.kind].windup) {
         const type = u.kind === 'priest' ? 'windup' : u.kind === 'marshal' ? 'horn' : 'mail'
         if (this.relative(a, u) || this.relative(a, { x: u.aimX, y: u.aimY })) {
@@ -267,7 +278,7 @@ export class GameSound {
           warn = true
         }
       }
-      if (foot && !step && u.moving && u.id !== 1 && a.z > a.combat * 0.54 && !this.mix.low) {
+      if (foot && !step && u.moving && u !== m.hero && a.z > a.combat * 0.54 && !this.mix.low) {
         const pos = this.relative(a, u)
         if (pos) {
           const clip = this.footstep[(u.id + Math.floor(s.tick / 7)) % this.footstep.length]
@@ -283,9 +294,28 @@ export class GameSound {
     if (this.match !== m) return
     const s = m.state,
       mix = this.mix
+    if (s.war) {
+      if (this.keeper !== m.owner) {
+        this.hp = m.crypt.hp
+        this.heroDown = !!s.reform
+        this.keeper = m.owner
+      }
+      if (s.status !== 'won' && s.status !== 'lost' && !m.exploring) {
+        const wins = s.war.captured.filter(Boolean).length
+        if (wins > this.captures) {
+          this.captures = wins
+          mix.play('chime', { priority: 5, vol: 0.77, rate: 1.22 })
+          mix.play('coins', { priority: 4, vol: 0.64, delay: 0.28 })
+        }
+        if (s.tick % 10 === 0 && s.war.captured.some((held, i) => !held && m.assaulting(i)))
+          this.assaultUntil = s.tick + 80
+        if (s.tick % 10 === 0 || s.status !== this.phase)
+          mix.setScore(s.tick < this.assaultUntil ? 'marshal' : scoreFor(s.status, s.wave))
+      }
+    }
     if (s.status !== this.phase) {
       this.phase = s.status
-      mix.setScore(scoreFor(s.status, s.wave))
+      if (!s.war || s.status === 'won' || s.status === 'lost') mix.setScore(scoreFor(s.status, s.wave))
       if (s.status === 'wave') {
         mix.play('horn', { vol: 0.83, priority: 5, rate: s.wave % 4 === 0 ? 0.76 : 1.04 })
         if (s.wave % 4 === 0) mix.play('mortar', { vol: 0.56, priority: 4, delay: 0.18 })
@@ -306,7 +336,7 @@ export class GameSound {
       if (e.age > 1) break
       if (this.seen.has(e)) continue
       this.seen.add(e)
-      this.effect(m, a, e)
+      if (!s.war || m.visible(e) || m.visible({ x: e.tx, y: e.ty }) || e.kind === 'ring') this.effect(m, a, e)
     }
     let left = mix.low ? 2 : 4
     const pending = [...this.nearest.values()].sort((l, r) => r.fx.priority - l.fx.priority || r.amp - l.amp)

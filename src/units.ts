@@ -30,6 +30,14 @@ export type Kind =
   | 'hexer'
   | 'rider'
   | 'gatehouse'
+  | 'outpost'
+  | 'barracks'
+  | 'siege'
+  | 'mender'
+  | 'inquisitor'
+  | 'colossus'
+  | 'acolyte'
+  | 'sapper'
 export type Definition = {
   name: string
   cost: number
@@ -68,6 +76,10 @@ export type Definition = {
     | 'execute'
     | 'hex'
     | 'chargeLance'
+    | 'quake'
+    | 'judgment'
+    | 'revive'
+    | 'demolish'
   elite: boolean
 }
 function def(name: string, hp: number, values: Partial<Definition>): Definition {
@@ -332,6 +344,82 @@ export const DEFS: Record<Kind, Definition> = {
     description: 'Warp Knell here or to the crypt between jobs. All stones share a 35s cooldown.',
     upgrade: 'Shorten this route to 27 seconds',
   }),
+  outpost: def('Lantern Post', 580, {
+    size: FOOTPRINT.tower,
+    cost: 55,
+    build: 46,
+    description: 'Extends territory 18 tiles. Grants sight, income, recruitment and keeper travel.',
+    upgrade: 'Increase supply radius and income',
+  }),
+  barracks: def('Bone Barracks', 650, {
+    size: FOOTPRINT.vault,
+    cost: 125,
+    build: 50,
+    description: 'Automatically fields up to three living Guards. Set a rally point or train specialists.',
+    upgrade: 'Raise up to four Guards',
+  }),
+  siege: def('Grave Engine', 265, {
+    cost: 125,
+    build: 47,
+    speed: 3.8,
+    range: 11.7,
+    damage: 85,
+    windup: 16,
+    cooldown: 57,
+    attack: 'lob',
+    description: 'A mobile catapult. Deals double damage to commanders. Give it an escort.',
+    upgrade: 'Heavier missiles and longer reach',
+  }),
+  mender: def('Soul Mender', 185, {
+    cost: 70,
+    build: 35,
+    speed: 5.7,
+    range: 7.5,
+    damage: 41,
+    windup: 0,
+    cooldown: 33,
+    attack: 'mend',
+    description: 'Heals up to three wounded allies. Moves to help nearby squads.',
+    upgrade: 'More healing and another target',
+  }),
+  inquisitor: def('High Inquisitor', 1850, {
+    speed: 2.6,
+    range: 10,
+    damage: 78,
+    cooldown: 64,
+    windup: 27,
+    attack: 'judgment',
+    elite: true,
+    description: 'Marks a cross of sacred fire. Step diagonally and hunt her Acolytes.',
+  }),
+  colossus: def('Iron Colossus', 2450, {
+    speed: 2.9,
+    range: 6.9,
+    damage: 96,
+    cooldown: 69,
+    windup: 30,
+    attack: 'quake',
+    elite: true,
+    description: 'Smashes a wide ring. Stay close to the center or outside the rim.',
+  }),
+  acolyte: def('Dawn Acolyte', 76, {
+    speed: 4.1,
+    range: 5.4,
+    damage: 14,
+    cooldown: 34,
+    windup: 8,
+    attack: 'revive',
+    description: 'Restores wounded invaders. Use a focused attack to break the healing chain.',
+  }),
+  sapper: def('Sun Sapper', 105, {
+    speed: 4.3,
+    range: 1.5,
+    damage: 22,
+    cooldown: 31,
+    windup: 10,
+    attack: 'demolish',
+    description: 'Hunts structures. Demolition hammers deal triple damage to buildings.',
+  }),
   herald: def('Dawn Herald', 132, {
     speed: 4.1,
     range: 2.15,
@@ -419,21 +507,24 @@ export const SUPPORT: Kind[] = ['vault', 'well', 'beacon', 'gatehouse']
 export const BASIC: Kind[] = ['fence', 'ballista']
 export const DRAW_POOL: Kind[] = [...TOWERS.slice(1), ...TROOPS, ...SUPPORT]
 export type Role = 'Tower' | 'Troop' | 'Support' | 'Wall' | 'Keeper' | 'Heart' | 'Dawn'
-export const isTroop = (k: Kind) => TROOPS.includes(k)
+export const EXPANSION: Kind[] = ['outpost', 'barracks', 'siege', 'mender']
+export const isTroop = (k: Kind) => TROOPS.includes(k) || k === 'siege' || k === 'mender'
 export const role = (k: Kind): Role =>
-  TOWERS.includes(k)
-    ? 'Tower'
-    : isTroop(k)
-      ? 'Troop'
-      : SUPPORT.includes(k)
-        ? 'Support'
-        : k === 'fence'
-          ? 'Wall'
-          : k === 'knell'
-            ? 'Keeper'
-            : k === 'crypt'
-              ? 'Heart'
-              : 'Dawn'
+  k === 'outpost' || k === 'barracks'
+    ? 'Support'
+    : TOWERS.includes(k)
+      ? 'Tower'
+      : isTroop(k)
+        ? 'Troop'
+        : SUPPORT.includes(k)
+          ? 'Support'
+          : k === 'fence'
+            ? 'Wall'
+            : k === 'knell'
+              ? 'Keeper'
+              : k === 'crypt'
+                ? 'Heart'
+                : 'Dawn'
 export const shortName = (k: Kind) =>
   (
     ({

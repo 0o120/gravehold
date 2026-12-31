@@ -10,10 +10,13 @@ import './chronicle.css'
 import './hand.css'
 import './report.css'
 import './planning.css'
+import './front.css'
+import { frontierWorld } from './frontier'
+import { FieldCommands, surveyShell, conquestSetup } from './front-ui'
 import { warTable, waveHint } from './planning'
 import { battleReport } from './report'
 import { hand, handControls, riteMenu } from './hand'
-import { BASIC, role } from './units'
+import { BASIC, role, EXPANSION, isTroop } from './units'
 import { BELLS, rank, forgePaths, studyBlocked } from './rites'
 import { Chronicle, Playback, clockText, resultCard, score } from './chronicle'
 import { GameSound } from './game-sound'
@@ -38,6 +41,7 @@ const navUI =
   btn('z−', '−', 'Zoom out') +
   btn('map', svg('map') + '<small id="mapName">Map</small>', 'Map / Return (M)')
 const storage = 'gravehold.solo.1',
+  conquestStorage = 'gravehold.conquest.1',
   prefs = 'gravehold.settings'
 const fresh = (): View => ({
   scouting: false,
@@ -90,6 +94,8 @@ function nav() {
 }
 export class Game {
   readonly chronicle = new Chronicle()
+  readonly field = new FieldCommands(this, toast)
+  count = 1
   readonly desk = document.createElement('dialog')
   review?: Playback
   private scrubbing = false
@@ -196,13 +202,36 @@ export class Game {
     document.body.className = 'title'
     this.audio.title()
     this.review = undefined
-    const saved = readObject(storage)
-    const wave = Number.isInteger(saved?.wave) && saved.wave >= 1 && saved.wave <= 12 ? saved.wave : null
+    const slots = [storage, conquestStorage]
+      .map((key) => ({ key, save: readObject(key) }))
+      .filter(({ save }) => Number.isInteger(save?.wave) && save.wave >= 1 && (save.war || save.wave <= 12))
+      .sort((a, b) => (b.save.savedAt ?? 0) - (a.save.savedAt ?? 0))
+    this.resumeSlots = slots.map(({ key }) => key)
+    const savedButtons = slots
+      .map(({ save }, i) => {
+        const hint = save.war
+          ? save.exploring
+            ? 'Survey'
+            : 'Forts ' + save.forts + '/4'
+          : 'Wave ' + save.wave
+        const label =
+          slots.length > 1
+            ? (save.war ? 'Conquest' : 'Survival') + '<small>' + hint + '</small>'
+            : 'Continue · ' + hint
+        return btn(
+          i ? 'resumeOther' : 'continue',
+          label,
+          'Resume ' + (save.war ? 'Conquest' : 'Survival'),
+          'wide',
+        )
+      })
+      .join('')
     menu.innerHTML = `${titleSound()}<div class="front-tools">${btn('guide0', svg('book') + 'Guide', 'Field guide')}${btn('history', svg('flag') + 'Chronicle', 'Match history')}</div><div class="titleblock">${frame('The three bells')}<h1>Gravehold</h1>
   <div class="setup"><div class="row size">${btn('standard', 'Standard<small>192 × 192</small>', '', 'on')}${btn('grand', 'Grand<small>256 × 256</small>')}</div>
   <div class="seed"><input id="seed" type="text" maxlength="120" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="Map seed or code" placeholder="Seed or map code · optional">${btn('random', '⟳', 'Roll a new seed')}</div>
   <div class="setup-options"><label><input id="learn" type="checkbox" ${options.learned ? '' : 'checked'}> Guided opening</label>${btn('difficulty', '<span id="difficulty"></span>', 'Choose difficulty')}</div>
-  ${btn('new', 'New Game', '', 'primary wide')}${wave ? btn('continue', 'Continue · Wave ' + wave, '', 'wide') : ''}</div></div>`
+  <div class="choose-game">${btn('conquest', 'Conquest<small>Take four forts</small>', 'Start Conquest', 'primary')}${btn('new', 'Survival<small>Hold 12 waves</small>', 'New Survival game')}</div>
+  ${slots.length > 1 ? '<div class="resume-games"><b>Resume</b>' + savedButtons + '</div>' : savedButtons}</div></div>`
     this.pick(this.size)
     this.showMode()
     this.sounds.sync()
@@ -221,7 +250,7 @@ export class Game {
     this.desk.innerHTML = `<div class="modal book difficulty">
     <div class="book-head"><h2>Difficulty</h2>${btn('dismissDesk', 'Back')}</div>
     <div class="book-content">
-    ${choice('normalMode', 'knell', 'Normal', 'Twelve waves. Build a defense, master the bells and defeat the Dawn Marshal.', !this.eclipse)}
+    ${choice('normalMode', 'knell', 'Normal', 'Defend your Heart and master the bells. Conquer four commanders in Conquest or hold out for twelve waves in Survival.', !this.eclipse)}
     ${choice('eclipseMode', 'herald', 'Eclipse', 'A harder siege. Enemy health rises from 20% extra to 64% extra. Heralds join from wave 3. Break their protection with focused fire, marks or diversions.', this.eclipse)}
     </div></div>`
     this.desk.showModal()
@@ -232,6 +261,15 @@ export class Game {
       menu
         .querySelector('[data-act="' + d + '"]')
         ?.classList.toggle('on', n === (d === 'standard' ? 192 : 256))
+  }
+  conquer(size: number, seed: string, seats = 1) {
+    this.size = size
+    this.seed = seed
+    this.count = seats
+    const m = new Match(frontierWorld(size, seed), 0, this.learn, 5, seats)
+    if (this.eclipse) m.command('eclipse')
+    this.start(m)
+    this.save()
   }
   scout(size: number, seed: string) {
     this.review = undefined
@@ -270,6 +308,7 @@ export class Game {
     this.dt = 0
     this.lastUI = 0
     this.lastSave = 0
+    this.statusKey = ''
     this.lastJob = 0
     this.hover = undefined
     this.pinned = false
@@ -301,6 +340,9 @@ export class Game {
     if (!m.state.ledger) m.command('tally')
     this.chronicle.recorder.reset(m)
     this.reset()
+    this.field.reset()
+    this.v.selected = [m.hero.id]
+    this.count = m.seats
     const h = image('knell', true)
     ui.innerHTML = `<div class="plate purse">${btn('plan', svg('bone') + '<b id="bone"></b><small id="income"></small>', 'Plan your hand and scout waves (I)')}${btn('crypt', svg('crypt') + '<b id="hp"></b>', 'Heart Crypt · inspect')}</div>
   <div class="plate wave">${btn('wave', '<span id="wave"></span>', 'Wave details and attack routes')}<div class="bells">${names.map((name, i) => btn('bell' + i, svg('bell') + '<small id="bell' + i + '"></small>', name + ' bell')).join('')}</div></div>
@@ -311,7 +353,7 @@ export class Game {
   <div id="chants"></div><div id="tools">${btn('rites', svg('book') + '<small>Rites</small><b hidden></b>', 'Bell Rites (B)')}${btn('squad', svg('squad') + '<small>Squad</small>', 'Select all troops')}${btn('mini', '▦', 'Toggle minimap')}</div>
   <div id="context"></div><div id="jobs"></div>
   <div id="edges">${btn('hero', h + '<span></span>', 'Find Knell', 'round edge portrait')}${btn('threat', '<span></span>', 'Focus incoming attack', 'round edge threat')}</div>
-  <div id="debug"></div>`
+  ${m.state.war ? surveyShell() : ''}<div id="debug"></div>`
     this.resize()
     this.sounds.sync()
     this.a.fly(this.m.hero, this.a.combat, true)
@@ -341,8 +383,43 @@ export class Game {
       left = parseFloat(cs.paddingLeft) || 0,
       right = parseFloat(cs.paddingRight) || 0
     const phone = !this.wide && !this.short
-    const panel = this.v.scouting ? (this.short ? 89 : 133) : this.short ? 68 : phone ? 98 : 107
-    const head = this.v.scouting ? (this.short ? 50 : 70) : this.short ? 47 : phone ? 108 : 78
+    const campaignPhone = phone && this.m.state.war && !this.review
+    const panel = this.m.exploring
+      ? this.short
+        ? 111
+        : phone
+          ? 189
+          : 166
+      : this.v.scouting
+        ? this.short
+          ? 89
+          : 133
+        : this.short
+          ? 68
+          : campaignPhone
+            ? 149
+            : phone
+              ? 98
+              : 107
+    const head = this.m.exploring
+      ? this.short
+        ? 56
+        : phone
+          ? this.m.seats > 1
+            ? 157
+            : 105
+          : 75
+      : this.v.scouting
+        ? this.short
+          ? 50
+          : 70
+        : this.short
+          ? 47
+          : campaignPhone
+            ? 158
+            : phone
+              ? 108
+              : 78
     const side = this.short ? 52 : 0
     this.a.resize(w, h, top + head, bottom + panel, left + side, right + side)
     this.lastUI = 0
@@ -355,9 +432,15 @@ export class Game {
       p = a.goal || a.pose(),
       s = this.m.state
     put(
-      storage,
+      s.war ? conquestStorage : storage,
       JSON.stringify({
+        savedAt: Date.now(),
+        tips: this.field.showHints,
         wave: s.wave + (s.status === 'prep' ? 1 : 0),
+        war: !!s.war,
+        exploring: this.m.exploring,
+        forts: s.war?.captured.filter(Boolean).length,
+        keeper: this.m.owner,
         state: this.m.save(),
         camera: { ...p, z: p.z / a.fit },
         lesson: this.lesson,
@@ -366,14 +449,17 @@ export class Game {
     )
     this.lastSave = s.tick
   }
-  resume() {
+  private resumeSlots: string[] = []
+  resume(slot = 0) {
     try {
-      const t = JSON.parse(get(storage)!)
+      const t = JSON.parse(get(this.resumeSlots[slot] ?? storage)!)
       const m = Match.load(t.state)
+      if (t.keeper) m.selectSeat(t.keeper)
       this.start(m)
       this.size = m.world.n
       this.seed = m.world.seed
       this.lesson = t.lesson
+      this.field.showHints = t.tips ?? m.state.lesson
       this.speed = t.speed === 2 ? 2 : 1
       ui.querySelector('[data-act="speed"]')!.textContent = this.speed + '×'
       this.a.fly(t.camera, t.camera.z * this.a.fit, t.camera.follow, false)
@@ -440,9 +526,10 @@ export class Game {
     this.r.draw(this.m, this.v, 1)
     this.over = true
     ui.inert = true
+    $('toast').textContent = ''
     if (!this.m.state.stress) {
       try {
-        localStorage.removeItem(storage)
+        localStorage.removeItem(this.m.state.war ? conquestStorage : storage)
       } catch {}
       if (!this.chronicle.finish(this.m)) toast('This result is available for this session only.')
     }
@@ -493,7 +580,8 @@ export class Game {
       if (this.scrubbing) this.seek(playback.position, this.resumeScrub)
     }
     this.resize()
-    this.a.fly(this.m.crypt, this.a.build, false, false)
+    const end = clip.lastFort === undefined ? undefined : this.m.world.frontier?.keeps[clip.lastFort]
+    this.a.fly(end ?? this.m.crypt, this.a.build, false, false)
     this.watchHud()
     this.sounds.sync()
   }
@@ -527,8 +615,9 @@ export class Game {
     if (toggle.textContent !== text) toggle.textContent = text
     html(
       'reviewWave',
-      'Wave ' +
-        this.m.state.wave +
+      (this.m.state.war
+        ? 'Forts ' + this.m.state.war.captured.filter(Boolean).length + '/4'
+        : 'Wave ' + this.m.state.wave) +
         (r.done ? (this.m.state.status === 'won' ? ' · Victory' : ' · Defeat') : ''),
     )
     html('mapName', this.a.overview ? 'Return' : 'Map')
@@ -660,10 +749,20 @@ export class Game {
     html('mapName', a.overview && a.back ? 'Return' : 'Map')
     document.body.classList.toggle('overview', a.overview)
     if (v.scouting) return
-    if (v.building && !BASIC.includes(v.building) && !s.choices.includes(v.building)) this.clear()
-    if (v.selected.length > 1) {
-      const alive = new Set(s.units.filter((u) => u.hp > 0).map((u) => u.id))
-      v.selected = v.selected.filter((id) => alive.has(id))
+    if (this.field.hud()) return
+    if (
+      v.building &&
+      !BASIC.includes(v.building) &&
+      !EXPANSION.includes(v.building) &&
+      !s.choices.includes(v.building)
+    )
+      this.clear()
+    if (v.selected.length > 1 || (s.war && v.selected[0] !== m.hero.id)) {
+      v.selected = v.selected.filter((id) => {
+        const u = m.unitByID(id)
+        return u && u.hp > 0 && (u.team === 1 || m.visible(u))
+      })
+      if (!v.selected.length) this.select([m.hero.id], false)
     }
     const u = this.unit
     document.body.classList.toggle('target', !!(v.building || v.aim || v.bell >= 0))
@@ -690,16 +789,18 @@ export class Game {
     )
     $('bone').parentElement!.title = 'War Table (I) · +' + rate + ' Bone/s'
     html('income', '+' + rate + '/s')
-    html('hp', Math.ceil((m.crypt.hp / m.crypt.maxHp) * 100) + '%')
+    const attacked = m.crypt.hp > 0 && s.tick - (m.crypt.lastHitAt ?? -1000) < 5 * 20
+    html('hp', m.crypt.hp ? Math.ceil((m.crypt.hp / m.crypt.maxHp) * 100) + '%' : 'Fallen')
+    $('hp').parentElement!.classList.toggle('attacked', attacked || m.crypt.hp <= 0)
     const prep = s.status === 'prep',
       wave = m.upcoming()
-    const next = s.units.filter((u) => u.hp > 0 && u.team === 2)
+    const next = s.units.filter((u) => u.hp > 0 && u.team === 2 && (!s.war || u.invading))
     html(
       'wave',
       (s.eclipse ? '<span class="eclipse-mark" title="Eclipse">◐</span> ' : '') +
         'Wave ' +
         (prep ? s.wave + 1 : s.wave) +
-        '<i>/12</i><small>' +
+        (s.war ? '<small>' : '<i>/12</i><small>') +
         (prep ? (s.tutorial ? 'Lesson' : seconds(s.countdown)) : next.length + ' foes') +
         '</small>',
     )
@@ -734,18 +835,46 @@ export class Game {
       message = 'Relic earned · ' + rewards + ' available'
       action = btn('relics', 'Choose', '', 'primary') + btn('start', 'Start wave')
     }
+    if (s.war && prep && !rewards && !this.info && !v.showRoutes && this.field.firstHint()) {
+      message = this.field.firstHint()
+      action = btn('hideTip', 'Got it') + btn('start', 'Start wave')
+    }
+    const encounter = s.war ? this.field.encounter() : ''
+    if (encounter) {
+      message = encounter
+      action = ''
+    }
+    if (s.war && m.crypt.hp <= 0 && !this.info) {
+      message = 'Heart lost · Rebuild for 110 Bone'
+      action = btn('posts', 'Bases')
+    } else if (
+      s.war &&
+      attacked &&
+      !this.info &&
+      !v.showRoutes &&
+      Math.hypot(a.x - m.crypt.x, a.y - m.crypt.y) > 22 &&
+      (!encounter || m.crypt.hp < m.crypt.maxHp * 0.75)
+    ) {
+      message = 'Heart under attack'
+      action = btn('crypt', 'Find Heart')
+    }
     if (s.reform) {
       message = 'Knell reforms in ' + seconds(s.reform)
       action = ''
     }
     if ((v.aim || v.building || v.bell >= 0 || (a.overview && !v.showRoutes)) && !s.reform) message = ''
+    if (this.field.noticeText) {
+      message = this.field.noticeText
+      action = btn('clearTactic', 'Cancel')
+    }
+    v.encounter = !!encounter && message === encounter
     html('intel', message ? '<div class="strip"><span>' + message + '</span>' + action + '</div>' : '')
     if (s.noticeUntil > s.tick && s.notice && this.statusKey !== s.notice + s.noticeUntil) {
       toast(s.notice)
       this.statusKey = s.notice + s.noticeUntil
     }
     const cards = this.cards
-    const matches = new Set(s.units.filter((t) => t.team === 1 && t.hp > 0 && t.level < 5).map((t) => t.kind))
+    const matches = new Set(s.units.filter((t) => m.owns(t) && t.hp > 0 && t.level < 5).map((t) => t.kind))
     if (this.tradingFor && (!u || u.id !== this.tradingFor || !m.price(u).saving)) this.tradingFor = 0
     const key = [cards.join('.'), s.council!.pinned.join('.'), rank(s, 0)].join('/')
     if (this.cardKey !== key) {
@@ -769,8 +898,10 @@ export class Game {
       const text = !p
         ? 'Choose another spot'
         : p.ok
-          ? (p.danger ? 'Under attack · ' : '') +
+          ? (p.scout ? 'Scout with Knell · ' : p.danger ? 'Under attack · ' : '') +
             (p.bonus ? 'Double yield · ' : '') +
+            (p.deposit ? 'Rich ground · ' : '') +
+            (p.high ? 'High ground · ' : '') +
             seconds(p.eta) +
             ' · ' +
             (wall
@@ -788,7 +919,7 @@ export class Game {
             '</em>'
       content =
         '<b>' + d.name + (amount > 1 ? ' × ' + amount : '') + ' ' + cost(amount * d.cost) + '</b> ' + text
-      const canRepeat = BASIC.includes(v.building)
+      const canRepeat = BASIC.includes(v.building) || EXPANSION.includes(v.building)
       const held = s.council!.pinned.includes(v.building)
       if (!canRepeat) content = '<small class="type-tag">' + role(v.building) + '</small>' + content
       buttons =
@@ -819,7 +950,7 @@ export class Game {
             )) +
         btn(
           'confirm',
-          d.speed ? 'Raise' : 'Build',
+          p?.ok && p.scout ? 'Scout + build' : d.speed ? 'Raise' : 'Build',
           'Confirm placement (Enter)',
           p?.ok ? 'primary' : 'insufficient',
         ) +
@@ -869,7 +1000,7 @@ export class Game {
       undefined,
     )
     const hurt = s.units.find((u) => u.team === 1 && u.flash > 0 && !DEFS[u.kind].speed)
-    this.hit = hurt || danger || m.world.gates[wave.gates[0]]
+    this.hit = hurt || (danger && m.visible(danger) ? danger : undefined) || m.world.gates[wave.gates[0]]
     this.edge(0, m.hero)
     this.edge(1, this.hit)
     html(
@@ -957,7 +1088,7 @@ export class Game {
       // strip. Looking only at its centre covered text on small phones.
       const rects = [
         ...ui.querySelectorAll<HTMLElement>(
-          '#intel,#context,#tools,#zoom,#dock button,#jobs,.plate,.transport,#chants',
+          '#intel,#context,#tools,#zoom,#dock button,#jobs,.plate,.transport,#chants,#front-rail,#seat-switch',
         ),
       ]
         .filter((node) => node.offsetHeight && getComputedStyle(node).visibility !== 'hidden')
@@ -1043,6 +1174,7 @@ export class Game {
   clear() {
     const v = this.v
     v.aim = v.preview = v.building = undefined
+    this.field.clearOrder()
     this.tradingFor = 0
     this.hover = undefined
     this.pinned = false
@@ -1107,6 +1239,24 @@ export class Game {
     }
     if (id === 'history') return this.openDesk()
     if (id === 'watch' && (!this.active || this.over)) return this.watch()
+    if (!this.active && (id === 'conquest' || /^seats[1-4]$/.test(id))) {
+      this.count = id === 'conquest' ? 1 : Number(id.at(-1))
+      this.desk.innerHTML = conquestSetup(this.count, this.resumeSlots.includes(conquestStorage))
+      if (!this.desk.open) this.desk.showModal()
+      return
+    }
+    if (!this.active && id === 'venture') {
+      this.desk.close()
+      const seed = ($('seed') as HTMLInputElement).value.trim(),
+        code = parseCode(seed)
+      this.learn = ($('learn') as HTMLInputElement).checked
+      this.conquer(
+        code?.n || this.size,
+        code?.seed || seed || Math.random().toString(36).slice(2, 9),
+        this.count,
+      )
+      return
+    }
     if (!this.active && id === 'difficulty') return this.chooseMode()
     if (!this.active && (id === 'normalMode' || id === 'eclipseMode')) {
       this.eclipse = id === 'eclipseMode'
@@ -1122,7 +1272,8 @@ export class Game {
         this.desk.close()
         this.eclipse = !!record.eclipse
         this.learn = ($('learn') as HTMLInputElement).checked
-        this.scout(parsed.n, parsed.seed)
+        if (parsed.conquest) this.conquer(parsed.n, parsed.seed, record.seats || 1)
+        else this.scout(parsed.n, parsed.seed)
       }
       return
     }
@@ -1135,10 +1286,18 @@ export class Game {
       const text = id === 'new' ? ($('seed') as HTMLInputElement).value.trim() : ''
       this.learn = id === 'new' && ($('learn') as HTMLInputElement).checked
       const code = parseCode(text)
+      if (code?.conquest || (id === 'newmap' && this.m?.state.war)) {
+        this.conquer(
+          code?.n || this.size,
+          code?.seed || Math.random().toString(36).slice(2, 9),
+          code?.conquest ? 1 : this.count,
+        )
+        return
+      }
       this.scout(code?.n || this.size, code?.seed || text || Math.random().toString(36).slice(2, 9))
       return
     }
-    if (id === 'continue') return this.resume()
+    if (id === 'continue' || id === 'resumeOther') return this.resume(id === 'continue' ? 0 : 1)
     if (id === 'exit') {
       this.save()
       this.title()
@@ -1148,8 +1307,9 @@ export class Game {
     const { a, m, v } = this,
       s = m.state,
       u = this.unit
+    if (this.field.act(id)) return
     if (id === 'retry') {
-      const run = new Match(m.world, s.site)
+      const run = new Match(m.world, s.site, false, 5, m.seats)
       if (s.eclipse) run.command('eclipse')
       this.start(run)
       this.save()
@@ -1296,6 +1456,7 @@ export class Game {
       return
     }
     if (id === 'hero') {
+      this.field.clearOrder()
       this.previous = undefined
       v.selected = [m.hero.id]
       this.info = false
@@ -1305,6 +1466,10 @@ export class Game {
       a.fly(m.hero, a.combat, true)
     }
     if (id === 'crypt') {
+      if (s.war && !m.crypt.hp) {
+        this.action('posts')
+        return
+      }
       this.select([m.crypt.id])
       a.fly(m.crypt, a.build)
     }
@@ -1318,8 +1483,9 @@ export class Game {
     if (id === 'mini') this.expanded = !this.expanded
     if (id === 'squad') {
       if (a.overview) a.fly(m.crypt, a.build)
-      const ids = s.units.filter((u) => u.team === 1 && DEFS[u.kind].speed && u !== m.hero).map((u) => u.id)
+      const ids = s.units.filter((u) => m.owns(u) && isTroop(u.kind) && u.hp > 0).map((u) => u.id)
       if (ids.length) this.select(ids)
+      else if (s.war) this.action('tactics')
       else toast('Raise a troop from your hand first')
     }
     if (id === 'start') this.send('start')
@@ -1341,7 +1507,8 @@ export class Game {
       this.pinned = false
       v.preview = undefined
     }
-    if (id === 'repeat' && v.building && BASIC.includes(v.building)) this.repeat = !this.repeat
+    if (id === 'repeat' && v.building && (BASIC.includes(v.building) || EXPANSION.includes(v.building)))
+      this.repeat = !this.repeat
     if (id === 'cancel') {
       if (this.info) this.v.selected = [m.hero.id]
       this.clear()
@@ -1350,7 +1517,7 @@ export class Game {
     if (id === 'match' && v.building) {
       const near = (t: Unit) => Math.hypot(t.x - a.x, t.y - a.y)
       const target = s.units
-        .filter((t) => t.team === 1 && t.kind === v.building && t.hp > 0 && m.price(t).saving)
+        .filter((t) => m.owns(t) && t.kind === v.building && t.hp > 0 && m.price(t).saving)
         .sort((one, two) => near(one) - near(two) || one.id - two.id)[0]
       if (target) {
         this.select([target.id])
@@ -1481,7 +1648,7 @@ export class Game {
               })
             : this.send('build', { kind: v.building, x: p.x, y: p.y })
         if (accepted) {
-          if (this.repeat && BASIC.includes(v.building)) {
+          if (this.repeat && (BASIC.includes(v.building) || EXPANSION.includes(v.building))) {
             this.pinned = false
             this.wallFrom = this.wallEnd = this.hover = v.preview = undefined
             this.lastJob = s.tick
@@ -1495,6 +1662,21 @@ export class Game {
   tap(screen: Point, right = false, touch = false) {
     const { m, v, a } = this
     const p = a.ground(screen)
+    if (a.overview && m.world.frontier && !v.building && !v.aim && v.bell < 0 && !this.field.noticeText) {
+      const marker = v.fortPins?.find(
+        (b) => Math.abs(screen.x - b.x) <= b.width / 2 + 3 && Math.abs(screen.y - b.y) <= 22,
+      )
+      const closest =
+        marker?.fort ??
+        m.world.frontier.keeps.findIndex((k) => {
+          const q = a.screen(k)
+          return Math.hypot(screen.x - q.x, screen.y - q.y) <= 19
+        })
+      if (closest >= 0) {
+        a.fly(m.world.frontier.keeps[closest], a.build)
+        return
+      }
+    }
     if (this.review) {
       if (p.x >= 0 && p.y >= 0 && p.x < a.n && p.y < a.n) a.fly(p, a.overview ? a.build : a.z)
       return
@@ -1510,6 +1692,18 @@ export class Game {
       return
     }
     if (p.x < 0 || p.y < 0 || p.x >= m.world.n || p.y >= m.world.n) return
+    if (this.field.surveyTap(p)) return
+    if (
+      (a.overview || a.z < 8) &&
+      (this.field.noticeText || this.nextOrder === 'attack' || this.nextOrder === 'rally')
+    ) {
+      a.fly(p, a.build)
+      return
+    }
+    if (this.field.settingFlag) {
+      this.field.flag(p)
+      return
+    }
     if (v.bell >= 0) {
       if (a.overview) a.fly(p, a.district)
       return
@@ -1561,19 +1755,43 @@ export class Game {
         )
         return { u, dist, score: Math.hypot(screen.x - q.x, dy + 0.52 * a.z) }
       })
-      .filter((x) => x.dist <= 1 && x.u.hp > 0)
+      .filter((x) => x.dist <= 1 && x.u.hp > 0 && (x.u.team === 1 || m.visible(x.u)))
       .sort((a, b) => a.score - b.score)
-    let u = hits[0]?.u
+    let u: Unit | undefined = hits[0]?.u
     if (!right && hits.length > 1 && performance.now() - this.lastHit < 950) {
       u = hits[(hits.findIndex((h) => h.u.id === v.selected[0]) + 1) % hits.length].u
     }
     this.lastHit = performance.now()
     const unit = this.unit
-    const ids = unit && unit.team === 1 && DEFS[unit.kind].speed ? v.selected : [m.hero.id]
+    const ids = unit && m.owns(unit) && DEFS[unit.kind].speed ? v.selected : [m.hero.id]
+    if (this.nextOrder === 'attack') {
+      u = hits.find((t) => t.u.team === 2)?.u
+      if (!u) {
+        toast('Choose an enemy')
+        return
+      }
+    }
+    if (
+      ['march', 'patrol'].includes(this.nextOrder) ||
+      (this.field.noticeText && this.nextOrder === 'move')
+    ) {
+      if (this.send(this.nextOrder, { ids, ...p })) {
+        this.select(ids, true)
+        v.order = p
+        this.orderTime = performance.now()
+      }
+      this.hud()
+      return
+    }
     if (u && u.team === 1 && !right) {
       this.audio.button('squad')
       this.select([u.id])
     } else if (u && u.team === 2) {
+      if (right && v.selected.length === 1 && unit === m.hero && this.nextOrder !== 'attack') {
+        this.select([u.id])
+        this.hud()
+        return
+      }
       if (this.send('attack', { id: u.id, ids })) {
         this.select(ids, false)
         v.order = u

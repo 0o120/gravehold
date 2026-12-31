@@ -62,8 +62,8 @@ export class Terrain {
       }
       // Copy only the static layers once per map. Simulation and placement
       // state stay on the main thread and never depend on painting order.
-      const { n, sites, bells, outposts, road, terrain } = w
-      const world: TileWorld = { n, sites, bells, outposts, road, terrain }
+      const { n, sites, bells, outposts, road, terrain, zone, horizontalDecks } = w
+      const world: TileWorld = { n, sites, bells, outposts, road, terrain, zone, horizontalDecks }
       this.worker.postMessage({ world })
     } catch {
       this.stopWorker()
@@ -123,7 +123,15 @@ export class Terrain {
       for (let x = 0; x < n; x++, i++) {
         const t = w.terrain[i],
           r = w.road[i]
-        const rgb = t ? palette[t] : r ? 0x747ca0 : R() > 0.5 ? 0x3b4e69 : 0x3d506b
+        let rgb = t ? palette[t] : r ? 0x747ca0 : R() > 0.5 ? 0x3b4e69 : 0x3d506b
+        if (w.zone && t === 4) rgb = 0x175977
+        if (w.zone?.[i] && !t)
+          rgb =
+            w.zone[i] === 4
+              ? 0xb08465
+              : r
+                ? 0x787e9d
+                : [0, 0x877492, 0x9a7951, 0x235455, 0, 0x755866, 0x735887][w.zone[i]]
         pixels.data[4 * i] = rgb >> 16
         pixels.data[4 * i + 1] = (rgb >> 8) & 255
         pixels.data[4 * i + 2] = rgb & 255

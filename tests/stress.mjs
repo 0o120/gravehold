@@ -7,9 +7,10 @@ import { cpus, release, platform, totalmem } from 'node:os'
 import { strict as assert } from 'node:assert'
 
 const smoke = process.argv.includes('--smoke')
+const detailOnly = process.argv.includes('--detail')
 const warmupMs = smoke ? 1200 : 5000
 const durationMs = smoke ? 3500 : 30000
-const output = 'reports/stress' + (smoke ? '-smoke' : '')
+const output = 'reports/stress' + (smoke ? '-smoke' : detailOnly ? '-detail' : '')
 const cases = []
 for (const count of [250, 1000, 2500]) {
   cases.push({ name: 'Combat ' + count, count, crowd: false })
@@ -21,7 +22,7 @@ cases.push(
   { name: 'Map travel', count: 2500, crowd: true, travel: true },
   { name: 'Phone viewport · low', count: 2500, crowd: true, low: true, phone: true },
 )
-const selected = smoke ? [cases[0], ...cases.slice(-2)] : cases
+const selected = smoke ? [cases[0], ...cases.slice(-2)] : detailOnly ? cases.filter((c) => c.detail) : cases
 const round = (n) => Math.round(n * 100) / 100
 function distribution(arr) {
   if (!arr.length) return null

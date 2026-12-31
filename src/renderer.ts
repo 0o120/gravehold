@@ -1,13 +1,15 @@
 import { Application, Sprite, Texture } from 'pixi.js'
 import { drawPiece, pieceSize } from './art'
 import { frameFor, interpolated } from './animation'
-import { duration, rideLength } from './progression'
+import { jobDuration, rideLength } from './progression'
 import { BELLS, bondRadius, towerReach } from './rites'
 import { warmPreviews, atlasStats, sheet, beginSheets, finishSheets } from './sheets'
 import { Camera, SIN, clamp } from './camera'
 import { Terrain, canvas, TAU } from './scenery'
 import { Match, DEFS, reach, CHIME, type Kind, type Unit, type Preview } from './sim'
 import { masks, type Point } from './map'
+import { SurveyFog, strategyOverlay } from './front-view'
+import { colors } from './conquest'
 import { STANDARD_RANGE } from './units'
 
 export const names = ['Moon', 'Thorn', 'Ember']
@@ -52,6 +54,11 @@ export type View = {
   drag?: [Point, Point]
   order?: Point
   showRoutes: boolean
+  claim?: ReturnType<Match['survey']>
+  encounter?: boolean
+  fortPins?: { x: number; y: number; width: number; fort: number }[]
+  marker?: Point
+  plant?: boolean
 }
 type Item = {
   k: string
@@ -61,7 +68,7 @@ type Item = {
   frame: number
   scale: number
   alpha: number
-  u?: Unit
+  flipped: boolean
 }
 type Group = { x: number; y: number; team: number; ids: number[] }
 export class Renderer {
@@ -76,6 +83,9 @@ export class Renderer {
   terrain = new Terrain()
   ctx!: C
   pool: Sprite[] = []
+  private items: Item[] = []
+  private buckets = new Map<number, Item[]>()
+  private depths: number[] = []
   idx = 0
   sh = light('#0e122d', true)
   glow = light('#4cffe0')
@@ -85,6 +95,8 @@ export class Renderer {
   effects = 0
   fighting = 0
   groups = new Map<number, Group>()
+  private fog = new SurveyFog()
+  private hiddenBehind = new Uint8Array(256 * 256)
   private usable?: Uint8Array
   private debugMap?: Match
   lastMini = 0
@@ -130,9 +142,9 @@ export class Renderer {
     s.texture = t
     s.anchor.set(0.5, feet ? (t.defaultAnchor?.y ?? 1) : 0.5)
     s.position.set(x, y)
-    if (s.scale.x < 0) s.scale.x = -s.scale.x
-    s.width = w
-    s.height = h
+    // Set both axes once. Storing a width/height on a pooled sprite
+    // makes every subsequent texture change recalculate its old scale.
+    s.scale.set(w / t.orig.width, h / t.orig.height)
     s.alpha = a
     return s
   }
@@ -158,7 +170,13 @@ export class Renderer {
       br = a.ground({ x: a.w, y: a.h })
     const check = (p: Point, r = 3) =>
       p.x >= tl.x - r && p.x <= br.x + r && p.y >= tl.y - r && p.y <= br.y + r * 2
-    const rows = new Map<number, Item[]>()
+    // Keep depth order stable inside each row. Pooled records never
+    // reference gameplay units or textures from a previous match.
+    const rows = this.buckets,
+      depths = this.depths
+    for (const depth of depths) rows.get(depth)!.length = 0
+    depths.length = 0
+    let countItems = 0
     const item = (
       k: string,
       x: number,
@@ -170,8 +188,28 @@ export class Renderer {
       u?: Unit,
     ) => {
       const row = Math.floor(y * 8)
-      if (!rows.has(row)) rows.set(row, [])
-      rows.get(row)!.push({ k, x, y, dir, frame, scale, alpha, u })
+      let bucket = rows.get(row)
+      if (!bucket) {
+        bucket = []
+        rows.set(row, bucket)
+      }
+      if (!bucket.length) depths.push(row)
+      const flipped = !!u && !!DEFS[u.kind].speed && dir >= 3 && dir <= 5
+      let entry = this.items[countItems++]
+      if (!entry) {
+        entry = { k, x, y, dir, frame, scale, alpha, flipped }
+        this.items.push(entry)
+      } else {
+        entry.k = k
+        entry.x = x
+        entry.y = y
+        entry.dir = dir
+        entry.frame = frame
+        entry.scale = scale
+        entry.alpha = alpha
+        entry.flipped = flipped
+      }
+      bucket.push(entry)
     }
     const hero = m.hero
     this.sprite(this.terrain.far, base.x + (n * z) / 2, base.y + (n * zy) / 2, n * z, n * zy)
@@ -212,16 +250,29 @@ export class Renderer {
     // 20,000 props and shadows over it on the first frame out of overview.
     const propAlpha = detail
     if (propAlpha > 0 && count <= 96) {
+      // Mark the narrow strip of ground in front of a unit or structure.
+      // This avoids comparing every visible tree to every member of an army.
+      const clear = this.hiddenBehind
+      clear.fill(0, 0, n * n)
+      const mark = (p: Point, size: number) => {
+        if (!check(p, 5)) return
+        const r = 0.55 + size * 0.5
+        for (let y = Math.max(0, Math.floor(p.y)); y < n && y < p.y + 3.6; y++)
+          for (let x = Math.max(0, Math.floor(p.x - r)); x < n && x < p.x + r; x++)
+            clear[x + y * n] = Math.max(clear[x + y * n], y - p.y <= 1 ? 2 : 1)
+      }
+      if (!v.scouting) {
+        for (const t of s.units) if (t.hp && (t.team === 1 || m.visible(t))) mark(t, DEFS[t.kind].size)
+        for (const t of m.orders) mark(t, DEFS[t.kind].size)
+        if (v.preview && v.building) mark(v.preview, DEFS[v.building].size)
+        if (v.claim) mark(v.claim, 4)
+      }
       for (let j = Math.max(0, ymin - 1); j <= ymax + 1 && j < n / 16; j++)
         for (let i = Math.max(0, xmin - 1); i <= xmax + 1 && i < n / 16; i++) {
           for (const p of this.terrain.chunks[(j * n) / 16 + i]) {
             if (!check(p, 1.9) || (p.k >= 8 && z < 12)) continue
             if (p.k >= 8 && m.nav.blocked[(p.y | 0) * n + (p.x | 0)]) continue
-            const fade =
-              !v.scouting &&
-              Math.abs(p.x - hero.x) < 1 &&
-              p.y > hero.y &&
-              p.y - hero.y < (p.k === 2 ? 3.6 : 1.36)
+            const fade = clear[(p.y | 0) * n + (p.x | 0)] >= (p.k === 2 ? 1 : 2)
             if (p.k !== 10)
               this.sprite(
                 this.sh,
@@ -239,7 +290,7 @@ export class Renderer {
     const t = a.reduced ? 0 : now
     const landmark = (k: string, p: Point, size: number) => {
       if (!check(p, 5)) return
-      const scale = Math.max(1, (k === 'gate' ? 16 : 25) / z / size)
+      const scale = Math.max(1, (k === 'gate' ? 16 : w.frontier && k.startsWith('bell') ? 17 : 25) / z / size)
       this.sprite(
         this.sh,
         base.x + p.x * z,
@@ -258,7 +309,35 @@ export class Renderer {
         !v.scouting && Math.abs(p.x - hero.x) < 2 && y > hero.y && y - hero.y < 4 ? 0.38 : 1,
       )
     }
-    w.gates.forEach((p) => landmark('gate', p, 4))
+    if (w.frontier && s.war) {
+      const f = w.frontier,
+        war = s.war
+      f.keeps.forEach((p, i) => {
+        const where = { x: p.x, y: p.y - 4.5 }
+        if (!check(p, 10)) return
+        const sc = Math.max(1, 5 / z)
+        if (!war.captured[i]) {
+          this.sprite(this.sh, base.x + where.x * z, base.y + where.y * zy, 10 * z * sc, 6 * zy * sc)
+          item('fort' + i, where.x, where.y + 2.7, 2, Math.floor(t / 6) % 4, sc)
+        } else landmark('outpost', where, 3)
+        if (!war.camps[i] && !war.captured[i] && m.known(f.camps[i]) && z >= 6)
+          landmark('camp', f.camps[i], 3)
+      })
+      w.outposts.forEach((p, i) => {
+        if (!m.known(p) || war.secured[i] || z < 5 || m.nav.blocked[Math.floor(p.y) * n + Math.floor(p.x)])
+          return
+        const kind = f.districts[i]
+        if (kind === 'village') landmark('hamlet', p, 3)
+        if (kind === 'quarry') landmark('cache', p, 2)
+        if (kind === 'ruins') landmark('relicShrine', p, 2)
+        if (kind === 'grove') landmark('arch', p, 2.6)
+      })
+      if (m.exploring && v.claim) item('crypt', v.claim.x, v.claim.y + 1.6, 2, 0, 1, 0.84)
+      for (const [i, seat] of war.seats.entries()) {
+        if (seat.claim && m.owner !== i + 1) item('crypt', seat.claim.x, seat.claim.y + 1.6, 2, 0, 1, 0.4)
+        if (seat.planted && !m.heart(i + 1).hp) landmark('arch', m.heart(i + 1), 3)
+      }
+    } else w.gates.forEach((p) => landmark('gate', p, 4))
     w.bells.forEach((p, i) => landmark('bell' + i, p, 3))
     if (v.scouting) {
       w.sites.forEach((p) => landmark('crypt', p, 4))
@@ -270,7 +349,7 @@ export class Renderer {
         return fences.has(k - n) || fences.has(k + n) ? (fences.has(k - 1) || fences.has(k + 1) ? 1 : 0) : 2
       }
       for (const u of s.units) {
-        if (u.hp <= 0) continue
+        if (u.hp <= 0 || (u.team === 2 && !m.visible(u))) continue
         if (u.team === 2 && (u.windup || u.cooldown)) this.fighting++
         if (!check(u, 4)) continue
         const d = DEFS[u.kind],
@@ -282,7 +361,10 @@ export class Renderer {
         if (aggregate && mobile && u !== hero && !d.elite && !v.selected.includes(u.id)) {
           if (!inFrame) continue
           const key =
-            Math.floor(((x - tl.x) * z) / 38) + Math.floor(((y - tl.y) * zy) / 36) * 1024 + u.team * 1000000
+            Math.floor(((x - tl.x) * z) / 38) +
+            Math.floor(((y - tl.y) * zy) / 36) * 1024 +
+            u.team * 1000000 +
+            u.owner * 10000000
           const g = this.groups.get(key) ?? { x: 0, y: 0, team: u.team, ids: [] }
           g.x += x
           g.y += y
@@ -307,7 +389,13 @@ export class Renderer {
             : u.kind === 'fence'
               ? fenceDir(x, y)
               : 2
-        const frame = frameFor(u, now, a.reduced, u === hero ? s.jobs[0] : undefined, s)
+        const frame = frameFor(
+          u,
+          now,
+          a.reduced,
+          u.kind === 'knell' ? m.board(u.owner).jobs[0] : undefined,
+          m.board(u.owner),
+        )
         this.sprite(
           this.sh,
           base.x + (x + 0.09) * z,
@@ -333,8 +421,9 @@ export class Renderer {
           foot - hero.y < (mobile ? 1.65 : size * 2)
         item(u.kind, x, foot, dir, frame, sc, overlap ? (mobile ? 0.58 : 0.43) : 1, u)
       }
-      for (const j of s.jobs) if (j.kind === 'fence' && !j.repair) fences.add(j.x + n * j.y)
-      for (const j of s.jobs)
+      const blueprints = m.orders
+      for (const j of blueprints) if (j.kind === 'fence' && !j.repair) fences.add(j.x + n * j.y)
+      for (const j of blueprints)
         if (!j.repair) {
           item(
             j.kind,
@@ -361,24 +450,33 @@ export class Renderer {
           )
       }
     }
-    for (const key of [...rows.keys()].sort((a, b) => a - b))
+    // Resolve each visible direction/clip once per frame. References
+    // expire with this draw so the atlas remains free to evict sheets.
+    const clips: Record<string, ReturnType<typeof sheet>[]> = Object.create(null)
+    let scenery: ReturnType<typeof sheet> | undefined
+    for (const key of depths.sort((a, b) => a - b))
       for (const o of rows.get(key)!) {
-        const flipped = !!o.u && !!DEFS[o.u.kind].speed && o.dir >= 3 && o.dir <= 5
-        const direction = flipped ? (12 - o.dir) % 8 : o.dir
-        const b = sheet(o.k, direction, o.frame),
-          x = base.x + o.x * z,
+        const direction = o.flipped ? (12 - o.dir) % 8 : o.dir
+        let b: ReturnType<typeof sheet>
+        if (o.k[0] === '@') {
+          b = scenery ??= sheet(o.k, direction, o.frame)
+        } else {
+          const bank = (clips[o.k] ??= [])
+          const slot = (o.frame >> 5) * 8 + direction
+          b = bank[slot] ??= sheet(o.k, direction, o.frame)
+        }
+        const x = base.x + o.x * z,
           y = base.y + o.y * zy
-        const actor = this.sprite(
+        this.sprite(
           b.textures[o.k[0] === '@' ? (Number(o.k.slice(1)) - 1) * 5 + o.dir : o.frame - b.base] ??
             b.textures[0],
           x,
           y,
-          b.w * z * o.scale,
+          b.w * z * o.scale * (o.flipped ? -1 : 1),
           b.h * z * o.scale,
           o.alpha,
           true,
         )
-        if (flipped) actor.scale.x *= -1
         if (o.k === '@9' || o.k === 'wisp' || o.k.startsWith('bell')) {
           const r = (o.k === '@9' ? 2.2 : 3.4) * z * o.scale
           this.sprite(
@@ -411,15 +509,28 @@ export class Renderer {
     c.drawImage(this.terrain.mini, 0, 0, 300, 300)
     c.save()
     c.scale(300 / n, 300 / n)
+    if (w.frontier) {
+      this.fog.draw(c, m, 0, 0, n, n)
+      for (const [i, q] of w.frontier.keeps.entries()) {
+        label(
+          c,
+          q.x,
+          q.y,
+          m.state.war!.captured[i] ? '✓' : '♜',
+          m.state.war!.captured[i] ? mint : '#ffbf7a',
+          14,
+        )
+      }
+    }
     for (const u of m.state.units)
-      if (u.hp > 0) {
-        c.fillStyle = u.team === 2 ? '#ff6558' : mint
+      if (u.hp > 0 && (u.team === 1 || m.visible(u))) {
+        c.fillStyle = u.team === 2 ? '#ff6558' : (colors[u.owner - 1] ?? mint)
         c.fillRect(u.x - 2, u.y - 2, 4, 4)
       }
     for (const [i, b] of w.bells.entries()) {
       label(c, b.x, b.y, sigils[i], m.state.bells[i] ? '#9996b2' : gold, 14)
     }
-    label(c, m.crypt.x, m.crypt.y, '✚', ice, 12)
+    for (const t of m.hearts()) label(c, t.x, t.y, '✚', colors[t.owner - 1] ?? ice, 12)
     label(c, m.hero.x, m.hero.y, '◈', mint, 14)
     const q = a.ground({ x: 0, y: a.top })
     c.strokeStyle = '#fff'
@@ -484,27 +595,47 @@ export class Renderer {
     }
     c.lineCap = 'round'
     c.lineJoin = 'round'
+    if (w.frontier) {
+      const pos = a.screen({ x: 0, y: 0 })
+      this.fog.draw(c, m, pos.x, pos.y, w.n * z, w.n * z * SIN)
+      strategyOverlay(c, m, a, v)
+    }
     const wave = m.upcoming()
-    if (v.debug || v.showRoutes || v.scouting || s.status === 'prep' || a.overview) {
-      const key = [w.code, s.site, s.wave, s.status, s.stats.built, s.units.length].join('/')
+    if (!m.exploring && (v.debug || v.showRoutes || v.scouting || s.status === 'prep' || a.overview)) {
+      const key = [
+        w.code,
+        s.site,
+        s.wave,
+        s.status,
+        s.stats.built,
+        s.units.length,
+        wave.gates.join(','),
+        s.war
+          ? m
+              .hearts()
+              .map((t) => t.id)
+              .join(',')
+          : '',
+      ].join('/')
       if (this.routeKey !== key) {
         this.routeKey = key
         this.routes = wave.gates.map((i) => m.nav.path(w.gates[i], m.nav.fields[0]))
       }
       for (const p of this.routes) line(p, '#ff976aba', 2, [6, 7])
     }
-    for (const [i, p] of w.gates.entries()) {
-      const b = world(p)
-      if (z < 8 || wave.gates.includes(i))
-        label(
-          c,
-          b.x,
-          b.y,
-          wave.gates.includes(i) ? '▼' : '◆',
-          wave.gates.includes(i) ? red : '#d9bad7',
-          wave.gates.includes(i) ? 19 : 11,
-        )
-    }
+    if (!w.frontier)
+      for (const [i, p] of w.gates.entries()) {
+        const b = world(p)
+        if (z < 8 || wave.gates.includes(i))
+          label(
+            c,
+            b.x,
+            b.y,
+            wave.gates.includes(i) ? '▼' : '◆',
+            wave.gates.includes(i) ? red : '#d9bad7',
+            wave.gates.includes(i) ? 19 : 11,
+          )
+      }
     for (const [i, p] of w.bells.entries()) {
       const b = world(p)
       if (v.debug || v.bell === i) ring(p, m.bell(i).range, gold, '#f6af2621', [8, 5])
@@ -518,7 +649,7 @@ export class Renderer {
         z > 6 ? 14 : 12,
       )
     }
-    if (v.debug || z < 9 || v.scouting || v.building === 'vault')
+    if (!w.frontier && (v.debug || z < 9 || v.scouting || v.building === 'vault'))
       for (const p of w.outposts) {
         const b = world(p)
         if (z > 8 || v.building === 'vault') ring(p, 8, '#c5b3ff80', '#a592ef18', [4, 5])
@@ -575,7 +706,22 @@ export class Renderer {
       const b = world(g),
         hb = world(h)
       if (Math.abs(b.x - hb.x) < 24 && Math.abs(b.y - hb.y) < 22) b.x += b.x > hb.x ? 24 : -24
-      const color = g.ids.some((id) => eligible.has(id)) ? gold : g.team === 2 ? red : mint
+      const owner = m.unitByID(g.ids[0])?.owner ?? 0
+      const color = g.ids.some((id) => eligible.has(id))
+        ? gold
+        : g.team === 2
+          ? red
+          : (colors[owner - 1] ?? mint)
+      if (w.frontier && z < 4 && g.team === 1 && g.ids.length === 1) {
+        c.fillStyle = color
+        c.strokeStyle = '#0b1437'
+        c.lineWidth = 1.4
+        c.beginPath()
+        c.arc(b.x, b.y, 3, 0, TAU)
+        c.fill()
+        c.stroke()
+        continue
+      }
       c.fillStyle = '#11182dd9'
       c.strokeStyle = color
       c.lineWidth = 1.6
@@ -586,12 +732,16 @@ export class Renderer {
       label(c, b.x, b.y, '' + g.ids.length, color, 12)
     }
     for (const u of s.units) {
-      if (u.hp <= 0) continue
+      if (u.hp <= 0 || (u.team === 2 && !m.visible(u))) continue
       const b = world(u),
         d = DEFS[u.kind]
       if (b.x < -150 || b.x > a.w + 150 || b.y < -150 || b.y > a.h + 180) continue
-      if (u.owner > 1) {
-        const accent = ['#ffb687', '#e3acff', '#71caff'][u.owner % 3]
+      if (
+        u.team === 1 &&
+        m.seats > 1 &&
+        (u.kind === 'knell' || u.kind === 'crypt' || (z >= 9 && u.owner !== m.owner))
+      ) {
+        const accent = colors[u.owner - 1]
         label(c, b.x, b.y + 8, '◆' + u.owner, accent, 12)
         arc(u, d.size * 0.71, 0, Math.PI, accent, 2)
       }
@@ -641,7 +791,8 @@ export class Renderer {
         if (z < 10) label(c, b.x, b.y + 9, '◈', mint, 19)
       } else if (v.selected.includes(u.id)) {
         ring(u, d.size * 0.72, u.team === 1 ? mint : red)
-        if (d.range) ring(u, reach(u, s), '#99ffdfbf', '#4cffcb10', [6, 5])
+        if (d.range && (v.selected.length < 4 || u.id === v.selected[0]))
+          ring(u, reach(u, m.board(u.owner)), '#99ffdfbf', '#4cffcb10', [6, 5])
       }
       if (u.bond !== undefined && z >= 7) {
         const tint = BELLS[u.bond].color
@@ -652,6 +803,11 @@ export class Renderer {
         const y = b.y + z * (d.speed ? 0.42 : d.size * 0.52) + 9
         bar(b.x, y, clamp(z * 1.45, 25, 68), 1 - u.refit / 40, '#ffb96c')
         if (z >= 18) label(c, b.x, y + 11, 'Refit', gold, 12)
+      }
+      if (z > 9 && u.drill) {
+        const top = b.y - z * (d.size + 1)
+        bar(b.x, top, 44, 1 - u.drill.left / u.drill.duration, mint)
+        if (z > 16) label(c, b.x, top - 9, Math.ceil(u.drill.left / 20) + 's', mint, 13)
       }
       if (u.shield > 0 && z >= 8 && u.kind !== 'fence') {
         c.setLineDash([5, 4])
@@ -666,7 +822,7 @@ export class Renderer {
       ) {
         const y = b.y - z * (pieceSize(u.kind)[1] / 100 - (d.speed ? 0 : d.size * 0.39)) - 5
         bar(b.x, y, clamp(z * 1.16, 17, 58), u.hp / u.maxHp, u.team === 1 ? '#95ed70' : '#fc685d')
-        if (d.elite) label(c, b.x, y - 10, z < 6 ? '✦' : d.name, gold, 12)
+        if (d.elite && !v.encounter) label(c, b.x, y - 10, z < 6 ? '✦' : d.name, gold, 12)
       }
       if (
         z >= 11 &&
@@ -737,6 +893,32 @@ export class Renderer {
         c.fillStyle = '#ff603a40'
         c.fill()
       }
+      if (u.kind === 'inquisitor') {
+        for (const [x, y] of [
+          [6, 1.3],
+          [1.3, 6],
+        ]) {
+          const p = world(target)
+          c.fillStyle = '#f65d5747'
+          c.strokeStyle = '#ffb77f'
+          c.lineWidth = 2
+          c.fillRect(p.x - x * z, p.y - y * z * SIN, x * z * 2, y * z * SIN * 2)
+          c.strokeRect(p.x - x * z, p.y - y * z * SIN, x * z * 2, y * z * SIN * 2)
+        }
+        ring(target, (1 - u.windup / d.windup) * 6, gold)
+      }
+      if (u.kind === 'colossus') {
+        c.save()
+        c.beginPath()
+        c.ellipse(b.x, b.y, z * 8, z * SIN * 8, 0, 0, TAU)
+        c.ellipse(b.x, b.y, z * 2.35, z * SIN * 2.35, 0, 0, TAU, true)
+        c.fillStyle = '#ff543448'
+        c.fill('evenodd')
+        c.restore()
+        ring(u, 2.35, mint)
+        ring(u, 8, red)
+        ring(u, 2.35 + (1 - u.windup / d.windup) * 5.65, gold)
+      }
       if (u.kind === 'priest') {
         ring(target, 3.4, red, '#ff863942')
         ring(target, 3.4 * (1 - u.windup / d.windup), gold)
@@ -775,20 +957,46 @@ export class Renderer {
           label(c, b.x + Math.cos(t) * z * 0.75, b.y - 1.5 * z + Math.sin(t) * z * 0.5, '•', mint, 17)
         }
     }
-    if (v.selected.includes(h.id) && (h.dest || s.jobs.length) && !v.preview) line(m.path(h), mint)
+    if (!v.preview && !m.exploring) {
+      // A single path per selected company keeps the tactical view clear
+      // and reuses the same route field as the simulation.
+      const leader = m.unitByID(v.selected[0])
+      if (v.selected.includes(h.id) && (h.dest || s.jobs.length)) line(m.path(h), mint)
+      else if (leader && m.owns(leader)) {
+        if (leader.dest) line(m.path(leader), mint)
+        if (leader.rallyPoint) line([leader, leader.rallyPoint], gold, 1.7, [6, 5])
+        if (leader.patrol) {
+          for (const point of leader.patrol) ring(point, 0.7, gold, '#eebc4a30')
+          line(leader.patrol, '#ffc87594', 1.5, [3, 6])
+        }
+        if (leader.anchor && leader.order === 'guard') {
+          ring(leader.anchor, 0.45, mint, '#84fbdc28')
+          if (leader.pursue) line([leader, leader.anchor], '#84fbdcb0', 1.4, [3, 6])
+        }
+        const target = m.unitByID(leader.focus || leader.pursue || 0)
+        if (target && target.hp && (target.team === 1 || m.visible(target)))
+          line([leader, target], target.team === 2 ? '#ffa495af' : '#a1ffdab8', 1.5, [5, 6])
+      }
+    }
     if (v.order) ring(v.order, 0.5, mint)
-    for (const j of s.jobs) {
-      const b = world(j)
-      if (j.progress || !j.batch)
-        bar(b.x, b.y + 5, j.batch ? Math.min(z, 42) : 42, j.progress / duration(s, j.kind, !!j.repair), gold)
-      if (!j.progress && (!j.batch || j === s.jobs[0] || z > 19))
-        label(c, b.x, b.y - 5, String(1 + s.jobs.indexOf(j)), gold, 12)
+    for (let seat = 1; seat <= m.seats; seat++) {
+      const board = m.board(seat),
+        own = seat === m.owner,
+        col = own ? gold : colors[seat - 1]
+      for (const [index, j] of board.jobs.entries()) {
+        const b = world(j)
+        if (j.progress || !j.batch)
+          bar(b.x, b.y + 5, j.batch ? Math.min(z, 42) : 42, j.progress / jobDuration(board, j), col)
+        if (!j.progress && (!j.batch || !index || z > 19))
+          label(c, b.x, b.y - 5, own ? String(1 + index) : 'P' + seat, col, 12)
+      }
     }
     if (v.preview && v.building) {
       const p = v.preview,
         d = DEFS[v.building],
         color = p.ok ? mint : red
-      if (d.range) ring(p, d.range + towerReach(s, v.building!), color, color + '16', [6, 4])
+      if (d.range)
+        ring(p, d.range + towerReach(s, v.building!) + (p.high ? 2 : 0), color, color + '16', [6, 4])
       line(p.route, '#ffad79', 2, [3, 7])
       line(p.path, mint)
       for (let i = -7; i <= 7; i++)
@@ -831,6 +1039,7 @@ export class Renderer {
       c.strokeRect(q.x, q.y, p.x - q.x, p.y - q.y)
     }
     for (const e of s.effects) {
+      if (s.war && e.kind !== 'ring' && !m.visible(e) && !m.visible({ x: e.tx, y: e.ty })) continue
       const k = e.kind,
         t = clamp((e.age + now - s.tick) / e.duration, 0, 1),
         f = 1 - t
@@ -1148,7 +1357,34 @@ export class Renderer {
           c.lineTo(b.x + i * 5 + z * 0.21, b.y - z * 0.12)
           c.stroke()
         }
-      } else if (k === 'mortar') {
+      } else if (k === 'colossus') {
+        c.globalAlpha = f
+        ring(e, 2.35 + (8 - 2.35) * t, '#ffbb74', '#ff542516', [12, 6], Math.max(2, z * 0.22 * f))
+        for (let i = 0; i < 12; i++) {
+          const a = (i * TAU) / 12
+          line(
+            [2.4, 4, 6, 8].map((r, j) => ({
+              x: e.x + Math.cos(a + 0.08 * (j % 2)) * r,
+              y: e.y + Math.sin(a + 0.08 * (j % 2)) * r,
+            })),
+            '#ffba75',
+            2,
+            [],
+          )
+        }
+      } else if (k === 'inquisitor') {
+        c.globalAlpha = f
+        for (let j = 0; j < 4; j++) {
+          const dx = Math.cos((j * Math.PI) / 2),
+            dy = Math.sin((j * Math.PI) / 2)
+          line([q, { x: q.x + dx * 6, y: q.y + dy * 6 }], '#ffd4ab', clamp(z * 0.44 * f, 2, 14), [])
+        }
+        label(c, b.x, b.y, '✦', gold, 32)
+      } else if (k === 'sapper' || k === 'acolyte') {
+        c.globalAlpha = Math.sqrt(f)
+        line([e, q], k === 'sapper' ? '#ff9d43' : '#ffe2ae', k === 'sapper' ? 4 : 2, [])
+        label(c, b.x, b.y - z * t, k === 'acolyte' && !e.value ? '✚' : '✴', gold, 17)
+      } else if (k === 'mortar' || k === 'siege') {
         const y = mid.y - z * (Math.sin(t * Math.PI) * 4 + f * 1.8)
         ring(q, e.radius, '#c4eadd', '#adfff821')
         c.fillStyle = '#19163499'

@@ -84,6 +84,43 @@ for (const engine of [chromium, webkit]) {
       small: game.r.terrain.district.size,
     }))
     assert(data.tiles.full + data.tiles.small > 0)
+    await click('exit')
+    await p.fill('#seed', 'GC1-G-lily')
+    await click('conquest')
+    await click('venture')
+    await click('suggest1')
+    await click('claim')
+    await p.waitForFunction(() => !game.m.exploring && !game.a.goal)
+    await click('campaign')
+    assert.equal(await p.locator('.fort-card').count(), 4)
+    await p.locator('#menu [data-act=posts]').click()
+    await click('place-outpost')
+    const site = await p.evaluate(() => game.a.screen({ x: game.m.crypt.x + 6, y: game.m.crypt.y + 3 }))
+    await p.mouse.click(site.x, site.y)
+    await click('confirm')
+    await p.waitForFunction(() => game.m.state.units.some((t) => t.kind === 'outpost' && t.linked))
+    await click('pause')
+    const original = await p.evaluate(() => game.m.save())
+    await p.reload()
+    await p.waitForSelector('.resume-games')
+    await click('continue')
+    assert(
+      await p.evaluate(
+        (raw) =>
+          game.paused && game.m.save() === raw && game.m.constructor.replay(game.m.history()).save() === raw,
+        original,
+      ),
+    )
+    data.conquest = await p.evaluate(() => ({
+      map: game.m.world.code,
+      income: game.m.incomeRate(),
+      linked: game.m.state.units.some((t) => t.kind === 'outpost' && t.linked),
+    }))
+    assert.equal(data.conquest.map, 'GC1-G-lily')
+    assert(data.conquest.linked)
+    await click('exit')
+    await click('resumeOther')
+    assert(await p.evaluate(() => !game.m.state.war && game.m.state.council.pinned[0] === 'pyre'))
     const localMusic = pathToFileURL('release/audio/').href
     assert(
       !data.requests.some((url) => url !== folder.href && !(engine === webkit && url.startsWith(localMusic))),

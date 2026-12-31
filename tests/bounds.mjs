@@ -16,6 +16,14 @@ try {
     const g = buffer.getContext('2d', { willReadFrequently: true })
     const result = {}
     for (const name of [
+      'mender',
+      'siege',
+      'acolyte',
+      'sapper',
+      'inquisitor',
+      'colossus',
+      'barracks',
+      'outpost',
       'knell',
       'guard',
       'reaper',
@@ -47,6 +55,8 @@ try {
       const [w, h] = pieceSize(name),
         slots = []
       const building = [
+        'outpost',
+        'barracks',
         'ballista',
         'wisp',
         'mortar',

@@ -4,6 +4,8 @@ import { BELLS } from './rites'
 import { RELICS } from './progression'
 import { type Breakdown } from './ledger'
 import { DEFS } from './units'
+import { FORTS } from './frontier'
+import { seatName, colors } from './conquest'
 const n = (value: number) => Math.round(value).toLocaleString('en-US')
 const categories = [
   {
@@ -32,7 +34,7 @@ const categories = [
     color: '#fbda88',
     value: (r: Breakdown) => r.bone,
     detail: (r: Breakdown) => n(r.alive) + ' / ' + n(r.built) + ' active',
-    info: 'Bone from the crypt and vaults. Wave, kill and Hearths rewards are counted separately.',
+    info: 'Bone from Hearts, Vaults and Lantern Posts. Other earnings include rewards and Hearths.',
   },
 ]
 export function battleReport(s: Result, category: number, source: number) {
@@ -42,6 +44,30 @@ export function battleReport(s: Result, category: number, source: number) {
     .filter((r) => Object.hasOwn(DEFS, r.kind) && group.value(r) > 0)
     .sort((a, b) => group.value(b) - group.value(a))
   const total = rows.reduce((sum, t) => sum + group.value(t), 0)
+  const c = stats.campaign
+  const expedition = c
+    ? `<section class="march-log">
+    <h3>Conquest · ${n(s.claims ?? 0)} / 4</h3>
+    <p>${n(c.sites)} / ${n(c.available)} sites visited · ${n(c.camps)} patrol camps cleared</p>
+    ${c.victories
+      .map((v) => {
+        const t = FORTS[v.fort]
+        return t
+          ? '<div>' +
+              image('fort' + Number(v.fort)) +
+              '<b>' +
+              t.name +
+              '</b><small>' +
+              t.signal +
+              ' · ' +
+              clockText(v.tick) +
+              '</small></div>'
+          : ''
+      })
+      .join('')}
+    ${c.keepers.length > 1 ? '<h3>Allied keepers</h3>' + c.keepers.map((k, i) => '<div><b style="color:' + colors[i] + '">' + seatName(i + 1) + '</b><small>' + n(k.kills) + ' slain · ' + n(k.damage) + ' damage · ' + n(k.support) + ' support · Heart ' + n(k.heart) + '%</small></div>').join('') + '<h3>' + seatName(stats.keeper) + ' · Rites and relics</h3>' : ''}
+    </section>`
+    : ''
   const trees = BELLS.map((b, i) => {
     const bearer = stats.bonds.find((x) => x.index === i)
     return `<div style="--bell:${b.color}"><b>${b.icon} ${b.name} · ${Number(stats.ranks[i])}</b><small>${bearer && Object.hasOwn(DEFS, bearer.kind) ? DEFS[bearer.kind].name : 'No bearer'}</small></div>`
@@ -69,6 +95,7 @@ export function battleReport(s: Result, category: number, source: number) {
    <p>${group.info}</p>
    ${entries || '<div class="no-events">No contributions in this category yet.</div>'}
    ${category === 3 ? '<div class="other-income">Other earnings <b>' + n(Math.max(0, s.earned - total)) + '</b></div>' : ''}
+   ${expedition}
    <div class="report-team">${trees}</div>${relics ? '<div class="report-relics">' + relics + '</div>' : ''}
    <p>Bone earned ${n(s.earned)} · Bone spent ${n(s.spent)} · ${n(s.built)} built</p>
   </section>

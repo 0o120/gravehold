@@ -2,6 +2,9 @@
  * corner of the playable square. Objects are centered, including even footprints. */
 export type Point = { x: number; y: number }
 export interface World {
+  frontier?: import('./frontier').FrontierMap
+  zone?: Uint8Array
+  horizontalDecks?: boolean
   n: number
   seed: string
   code: string
@@ -28,11 +31,15 @@ const cryptHalf = FOOTPRINT.crypt / 2
 const cryptRange = Math.hypot(cryptHalf + 0.5, cryptHalf - 0.5) + 1e-6
 export const FAMILIES = ['Looped Cloisters', 'Ravine Crossings', 'Burial Terraces'] as const
 export const LAND = { Wall: 1, Cypress: 2, Headstone: 3, Water: 4, Hedge: 5, Bell: 6, Cliff: 7 } as const
-export function parseCode(code: string): { n: number; seed: string } | null {
-  const match = /^GH1-([SG])-(.+)$/i.exec(code.trim())
+export function parseCode(code: string): { n: number; seed: string; conquest?: boolean } | null {
+  const match = /^G[HC]1-([SG])-(.+)$/i.exec(code.trim())
   if (!match) return null
   try {
-    return { n: match[1].toUpperCase() === 'S' ? 192 : 256, seed: decodeURIComponent(match[2]) }
+    return {
+      n: match[1].toUpperCase() === 'S' ? 192 : 256,
+      seed: decodeURIComponent(match[2]),
+      ...(/^GC/i.test(code.trim()) ? { conquest: true } : {}),
+    }
   } catch {
     return null
   }
@@ -40,12 +47,12 @@ export function parseCode(code: string): { n: number; seed: string } | null {
 export function mapCode(n: number, seed: string) {
   return 'GH' + GENERATOR_VERSION + '-' + (n === 192 ? 'S' : 'G') + '-' + encodeURIComponent(seed)
 }
-function hash(seed: string) {
+export function hash(seed: string) {
   let h = 2166136261
   for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619)
   return (h ^ (h >>> 16)) >>> 0
 }
-function stream(s: number) {
+export function stream(s: number) {
   return () => {
     let t = (s = (s + 0x6d2b79f5) | 0)
     t = Math.imul(t ^ (t >>> 15), t | 1)
@@ -73,7 +80,7 @@ function stamp(mask: Uint8Array, n: number, p: Point, size: number, value = 1) {
 }
 /** Flood from an approach rather than the raw map edge so tiny islands cannot
  * inflate the buildable count. A diagonal cannot cross a sealed orthogonal pair. */
-function flood(blocked: Uint8Array, n: number, start: number, seen: Uint8Array, q: Int32Array) {
+export function flood(blocked: Uint8Array, n: number, start: number, seen: Uint8Array, q: Int32Array) {
   seen.fill(0)
   if (blocked[start]) return
   q[0] = start
@@ -526,29 +533,50 @@ export class Nav {
   private valid = false
   private pending: { index: number; size: number; local: boolean } | null = null
   private required: number[]
-  private doors: number[] = []
+  private doors: number[][] = []
+  readonly homes: Point[]
   private steps: number[]
   private queues: number[][] = Array.from({ length: 8 }, () => [])
-  constructor(world: World, site: number) {
+  constructor(world: World, site: number, homes?: Point[]) {
     this.world = world
     this.site = site
     const { n, terrain, sites, gates, approaches } = world
     this.steps = [1, -1, n, -n, 1 + n, -1 + n, 1 - n, -1 - n]
     this.blocked = terrain.slice()
-    stamp(this.blocked, n, sites[site], FOOTPRINT.crypt, 8)
+    this.homes = (homes ?? [sites[site]]).map((p) => ({ x: p.x, y: p.y }))
+    for (const home of this.homes) stamp(this.blocked, n, home, FOOTPRINT.crypt, 8)
     this.seen = new Uint8Array(n * n)
     this.apron = new Uint8Array(n * n)
     this.q = new Int32Array(n * n)
     this.required = [...gates, ...approaches].map((p) => cell(n, p))
-    const home = sites[site]
-    this.doors = entrances(n, home)
+    if (world.frontier)
+      this.required.push(
+        ...[...world.frontier.watches, ...world.frontier.keeps, ...world.frontier.camps].map((p) =>
+          cell(n, p),
+        ),
+      )
+    const home = this.homes[0] ?? world.frontier!.spawn
+    this.doors = this.homes.map((p) => entrances(n, p))
     for (let i = 0; i < 4; i++)
       Object.defineProperty(this.fields, i, {
         enumerable: true,
         get: () => {
-          return (this.cache[i] ??= i ? this.field(approaches[i - 1]) : this.field(home, cryptRange))
+          return (this.cache[i] ??= i
+            ? this.field(approaches[i - 1])
+            : this.field(home, this.homes.length ? cryptRange : 0, this.homes.slice(1)))
         },
       })
+  }
+  /** Validate a new settlement against every gate, crypt and resident. */
+  connected(people: readonly Point[] = []) {
+    const { n } = this.world
+    flood(this.blocked, n, this.required[0], this.seen, this.q)
+    this.valid = true
+    return (
+      this.required.every((i) => this.seen[i]) &&
+      this.doors.every((row) => row.some((i) => this.seen[i])) &&
+      people.every((p) => this.seen[cell(n, p)])
+    )
   }
   /** Returns an empty string iff this footprint is legal. For most placements
    * the one-cell apron stays connected, so no global search is necessary. */
@@ -586,14 +614,16 @@ export class Nav {
     }
     const index = y * n + x
     if (!this.seen[index]) return 'No path for Knell'
-    const home = this.world.sites[this.site]
     const local = bypass(this.blocked, n, x, y, size)
     if (
       local &&
-      Math.abs(home.x - p.x) <= 3 + size / 2 &&
-      Math.abs(home.y - p.y) <= 3 + size / 2 &&
-      !this.doors.some(
-        (i) => this.seen[i] && (i % n < x || i % n >= x + size || i < y * n || i >= (y + size) * n),
+      this.homes.some(
+        (home, j) =>
+          Math.abs(home.x - p.x) <= 3 + size / 2 &&
+          Math.abs(home.y - p.y) <= 3 + size / 2 &&
+          !this.doors[j].some(
+            (i) => this.seen[i] && (i % n < x || i % n >= x + size || i < y * n || i >= (y + size) * n),
+          ),
       )
     ) {
       return 'Keep a route to the Crypt'
@@ -604,7 +634,7 @@ export class Nav {
       stamp(this.blocked, n, p, size, 0)
       if (actor && !this.apron[cell(n, actor)]) return 'Would trap Knell'
       if (!this.required.every((i) => this.apron[i])) return 'Would seal a gate or bell route'
-      if (!this.doors.some((i) => this.apron[i])) return 'Keep a route to the Crypt'
+      if (!this.doors.every((row) => row.some((i) => this.apron[i]))) return 'Keep a route to the Crypt'
       if (mobiles?.some((u) => !this.apron[cell(n, u)])) return 'Would trap a unit'
       let accessible = false
       for (let k = 0; k < size; k++) {
@@ -639,24 +669,28 @@ export class Nav {
   }
   /** Integer cost buckets avoid heaps. Highest edge cost is seven, so cycling
    * through eight reusable LIFO stacks is sufficient even on a Grand map. */
-  field(goal: Point, radius = 0): Int32Array {
+  field(goal: Point, radius = 0, additional: Point[] = []): Int32Array {
     const { n, road } = this.world
     const blocked = this.blocked,
       steps = this.steps,
       queues = this.queues
     const field = new Int32Array(n * n)
     field.fill(-1)
-    const x0 = Math.max(0, Math.floor(goal.x - radius)),
-      x1 = Math.min(n - 1, Math.floor(goal.x + radius))
-    const y0 = Math.max(0, Math.floor(goal.y - radius)),
-      y1 = Math.min(n - 1, Math.floor(goal.y + radius))
-    for (let y = y0; y <= y1; y++)
-      for (let x = x0; x <= x1; x++) {
-        if (blocked[y * n + x]) continue
-        if (radius > 0 && (x + 0.5 - goal.x) ** 2 + (y + 0.5 - goal.y) ** 2 > radius * radius) continue
-        field[y * n + x] = 0
-        queues[0].push(y * n + x)
-      }
+    const plant = (goal: Point) => {
+      const x0 = Math.max(0, Math.floor(goal.x - radius)),
+        x1 = Math.min(n - 1, Math.floor(goal.x + radius))
+      const y0 = Math.max(0, Math.floor(goal.y - radius)),
+        y1 = Math.min(n - 1, Math.floor(goal.y + radius))
+      for (let y = y0; y <= y1; y++)
+        for (let x = x0; x <= x1; x++) {
+          if (blocked[y * n + x]) continue
+          if (radius > 0 && (x + 0.5 - goal.x) ** 2 + (y + 0.5 - goal.y) ** 2 > radius * radius) continue
+          field[y * n + x] = 0
+          queues[0].push(y * n + x)
+        }
+    }
+    plant(goal)
+    for (const p of additional) plant(p)
     let left = queues[0].length
     let d = 0
     while (left) {
@@ -724,14 +758,20 @@ export class Nav {
     }
     return route
   }
-  preview(p: Point, size: number, from: Point, goal = this.world.sites[this.site], radius = cryptRange) {
+  preview(
+    p: Point,
+    size: number,
+    from: Point,
+    goal = this.homes[0] ?? this.world.sites[this.site],
+    radius = cryptRange,
+  ) {
     const n = this.world.n
     const { x, y } = align(p, size)
     if (x < 0 || y < 0 || x + size > n || y + size > n) return []
     for (let j = y; j < y + size; j++)
       for (let k = x; k < x + size; k++) if (this.blocked[j * n + k]) return []
     stamp(this.blocked, n, p, size, 8)
-    const result = this.path(from, this.field(goal, radius))
+    const result = this.path(from, this.field(goal, radius, this.homes.slice(1)))
     stamp(this.blocked, n, p, size, 0)
     return result
   }

@@ -118,7 +118,10 @@ export function compass(c: C, x: number, y: number, r: number) {
   c.restore()
 }
 
-export type TileWorld = Pick<World, 'n' | 'sites' | 'bells' | 'outposts' | 'road' | 'terrain'>
+export type TileWorld = Pick<
+  World,
+  'n' | 'sites' | 'bells' | 'outposts' | 'road' | 'terrain' | 'zone' | 'horizontalDecks'
+>
 export type TileOrder = { id: number; cx: number; cy: number; small: boolean; epoch: number }
 export function pigments() {
   const ground = pattern(false),
@@ -135,6 +138,52 @@ export function pigments() {
       road = c.createPattern(paving, 'repeat')!
     c.fillStyle = bg
     c.fillRect(cx * 512, cy * 512, 512, 512)
+    if (w.zone) {
+      // Use overlapping dabs in a single path per district. The one-tile
+      // apron is drawn identically in adjacent terrain chunks, so a ridge
+      // never forms a seam when the camera crosses a chunk boundary.
+      const wash = ['', '#a989ce54', '#dba04645', '#20644857', '', '#aa644946', '#9a60c342']
+      const bands = wash.map(() => new Path2D())
+      const ore: number[] = [],
+        ridge = new Path2D()
+      for (let y = cy * 16 - 1; y <= cy * 16 + 16; y++)
+        for (let x = cx * 16 - 1; x <= cx * 16 + 16; x++) {
+          if (x < 0 || x >= n || y < 0 || y >= n) continue
+          const index = y * n + x,
+            k = w.zone[index]
+          if (!k || k === 4) continue
+          const band = bands[k],
+            px = x * s + 16,
+            py = y * s + 16,
+            r = 25.2 + Math.sin(index * 9.1) * 1.8
+          band.moveTo(px + r, py)
+          band.arc(px, py, r, 0, TAU)
+          if (k === 1) {
+            ridge.moveTo(px + r - 3, py)
+            ridge.arc(px, py, r - 3, 0, TAU)
+          }
+          if (k === 2) ore.push(index)
+        }
+      for (const k of [3, 5, 6, 2, 1]) {
+        const band = bands[k]
+        c.fillStyle = wash[k]
+        c.fill(band)
+        if (k === 1) {
+          // An inner rim distinguishes tower ground from a cosmetic tint.
+          c.fillStyle = '#39364d89'
+          c.fill(ridge)
+        }
+      }
+      for (const index of ore) {
+        const x = index % n,
+          y = Math.floor(index / n)
+        for (let i = 0; i < 3; i++) {
+          const u = 2 + Math.abs(Math.sin(index * 6.23 + i * 21)) * 25
+          const v = 3 + Math.abs(Math.cos(index * 1.77 + i * 21)) * 25
+          oval(c, x * s + u, y * s + v, 2.9, 1.15, '#ffc479b0')
+        }
+      }
+    }
     const paths = new Path2D(),
       wet = new Path2D(),
       R = rand(812 + key)
@@ -148,7 +197,12 @@ export function pigments() {
           paths.moveTo((x + 0.5) * s + r, (y + 0.5) * s)
           paths.arc((x + 0.5) * s, (y + 0.5) * s, r, 0, TAU)
         }
-        if (t === 4) wet.roundRect(x * s - 2, y * s - 2, s + 4, s + 4, 6)
+        if (t === 4) {
+          if (w.zone) {
+            wet.moveTo(x * s + 41, y * s + 16)
+            wet.arc(x * s + 16, y * s + 16, 25, 0, TAU)
+          } else wet.roundRect(x * s - 2, y * s - 2, s + 4, s + 4, 6)
+        }
       }
     c.strokeStyle = '#20243975'
     c.lineWidth = 6
@@ -169,13 +223,47 @@ export function pigments() {
     c.lineWidth = 6
     c.strokeStyle = '#2d304e'
     c.stroke(wet)
-    c.fillStyle = '#161f3d'
+    c.fillStyle = w.zone ? '#164665' : '#161f3d'
     c.fill(wet)
     for (let y = cy * 16; y < cy * 16 + 16; y++)
       for (let x = cx * 16; x < cx * 16 + 16; x++) {
         const i = y * n + x,
           t = w.terrain[i]
+        if (w.zone?.[i] === 4) {
+          c.save()
+          c.translate((x + 0.5) * s, (y + 0.5) * s)
+          const horizontal = w.horizontalDecks
+          if (!horizontal) c.rotate(Math.PI / 2)
+          c.fillStyle = '#241d32'
+          c.fillRect(-16, -16, 32, 32)
+          for (let j = 0; j < 3; j++) {
+            c.fillStyle = ['#916350', '#be8860', '#a27557'][(i + j) % 3]
+            c.fillRect(-16 + j * 10.6, -16, 9.3, 32)
+            c.fillStyle = '#efc09788'
+            c.fillRect(-14 + j * 10.6, -16, 1.6, 32)
+          }
+          for (const sign of [-1, 1]) {
+            const test = horizontal ? i + n * sign : i + sign
+            if (w.zone[test] !== 4) {
+              c.fillStyle = '#281f31'
+              c.fillRect(-16, sign * 13 - 3, 32, 6)
+              c.fillStyle = '#d5b184'
+              c.fillRect(-16, sign * 13 - 2, 32, 3)
+              oval(c, -8, sign * 13, 4, 4, '#774c39')
+              oval(c, -8, sign * 13 - 1, 3, 2.5, '#f2cb98')
+            }
+          }
+          c.restore()
+        }
         if (t === 4) {
+          if (w.zone) {
+            c.strokeStyle = i % 3 ? '#43849599' : '#82b9beaa'
+            c.lineWidth = 1.7
+            c.beginPath()
+            c.moveTo(x * s + 2, y * s + 17)
+            c.quadraticCurveTo(x * s + 10, y * s + 13 + (i % 5), x * s + 18 + (i % 8), y * s + 16)
+            c.stroke()
+          }
           for (let k = 0; k < 3; k++) oval(c, x * s + R() * s, y * s + R() * s, 2 + R() * 7, 1, '#4f758455')
         }
         if (!w.road[i] && (w.road[i + 1] || w.road[i - 1] || w.road[i + n] || w.road[i - n])) {

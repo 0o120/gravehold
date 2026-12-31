@@ -36,6 +36,15 @@ export function input(g: Game) {
   const dist = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y)
   const mid = (p: Point, q: Point) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 })
   const enabled = () => g.active && (!g.paused || !!g.review) && !g.over && !g.sounds.open
+  // Ground input uses pointer events. A synthetic mouse click from the
+  // same touch can land on an inspector that just slid under the finger.
+  field.addEventListener(
+    'touchstart',
+    (e) => {
+      if (enabled() && e.cancelable) e.preventDefault()
+    },
+    { passive: false },
+  )
   field.oncontextmenu = (e) => e.preventDefault()
   field.onwheel = (e) => {
     if (!enabled()) return
@@ -88,7 +97,7 @@ export function input(g: Game) {
               g.preview(end)
             }
           } else g.preview(a.ground({ x: p.x, y: p.y - (touch && v.building ? 40 : 0) }))
-        } else if (!touch && button === 0 && !g.review && !v.scouting && !a.overview) {
+        } else if (!touch && button === 0 && !g.review && !v.scouting && !g.m.exploring && !a.overview) {
           v.drag = [origin, p]
         } else a.pan(p.x - initial.x, p.y - initial.y)
       }
@@ -108,7 +117,7 @@ export function input(g: Game) {
           .filter((u) => {
             const b = g.a.screen(u)
             return (
-              u.team === 1 &&
+              g.m.owns(u) &&
               DEFS[u.kind].speed &&
               u !== g.m.hero &&
               (b.x - p.x) * (b.x - q.x) <= 0 &&
@@ -144,6 +153,9 @@ export function input(g: Game) {
   }
   const keys: Record<string, string> = {
     m: 'map',
+    q: 'campaign',
+    e: 'posts',
+    g: 'tactics',
     c: 'turnWall',
     b: 'rites',
     i: 'plan',
@@ -176,7 +188,24 @@ export function input(g: Game) {
     )
       return
     const k = e.key.toLowerCase()
-    if (k === 'enter' && g.v.building && !g.paused) {
+    if (['7', '8', '9'].includes(k) && !g.paused && !e.repeat && g.m.state.version >= 5) {
+      e.preventDefault()
+      g.action((e.shiftKey ? 'remember' : 'recall') + (Number(k) - 7))
+      return
+    }
+    if (
+      ['Digit7', 'Digit8', 'Digit9'].includes(e.code) &&
+      e.shiftKey &&
+      !g.paused &&
+      !e.repeat &&
+      g.m.state.version >= 5
+    ) {
+      e.preventDefault()
+      g.action('remember' + (Number(e.code.at(-1)) - 7))
+      return
+    }
+    if ((k === 'q' || k === 'e') && !g.m.state.war) return
+    if (k === 'enter' && (g.v.building || g.m.exploring) && !g.paused) {
       e.preventDefault()
       if (!e.repeat) g.action('confirm', true)
       return
